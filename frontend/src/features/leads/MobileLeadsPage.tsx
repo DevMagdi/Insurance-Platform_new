@@ -135,13 +135,17 @@ export default function MobileLeadsPage() {
 }
 
 function MobileLeadCard({ lead, onOpen }: { lead: Lead; onOpen: () => void }) {
-  const { t } = useTranslation();
-  const follow = followupLabel(lead.next_followup_at, {
-    today: t("leads.followupToday"),
-    tomorrow: t("leads.followupTomorrow"),
-    late: t("leads.followupLate"),
-    next: t("leads.followupNext"),
-  });
+  const { t, i18n } = useTranslation();
+  const follow = followupLabel(
+    lead.next_followup_at,
+    {
+      today: t("leads.followupToday"),
+      tomorrow: t("leads.followupTomorrow"),
+      late: t("leads.followupLate"),
+      next: t("leads.followupNext"),
+    },
+    i18n.language,
+  );
   return (
     <article data-lead-card={lead.id} data-lead-status={lead.status} className="rounded-card border border-line bg-card px-3.5 py-3 shadow-card">
       <button type="button" className="flex w-full items-start gap-2.5 text-start" onClick={onOpen}>

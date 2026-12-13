@@ -145,8 +145,19 @@ export function humanDuration(totalMinutes: number, lang: string): string {
   return sign < 0 ? `-${joined}` : joined;
 }
 
-/** Kanban follow-up chip: "متابعة اليوم" / "متابعة غدًا" / weekday / "تأخرت المتابعة". */
-export function followupLabel(iso: string | null | undefined, labels: { today: string; tomorrow: string; late: string; next: string }, now = new Date()): { text: string; tone: "g" | "a" | "r" | "b" } {
+/**
+ * Kanban follow-up chip: "متابعة اليوم" / "متابعة غدًا" / weekday / "تأخرت المتابعة".
+ *
+ * The language is a parameter, not `document.documentElement.lang`. `changeLanguage` sets that attribute
+ * after i18next has already re-rendered the tree, so a chip that read it kept the previous language's
+ * weekday until a full reload (found on the live board after switching the UI to Arabic).
+ */
+export function followupLabel(
+  iso: string | null | undefined,
+  labels: { today: string; tomorrow: string; late: string; next: string },
+  lang?: string,
+  now = new Date(),
+): { text: string; tone: "g" | "a" | "r" | "b" } {
   const date = iso ? new Date(iso) : null;
   if (!date || Number.isNaN(date.getTime())) return { text: labels.next, tone: "b" };
   const day = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -154,8 +165,11 @@ export function followupLabel(iso: string | null | undefined, labels: { today: s
   if (diff < 0) return { text: labels.late, tone: "r" };
   if (diff === 0) return { text: labels.today, tone: "a" };
   if (diff === 1) return { text: labels.tomorrow, tone: "b" };
-  const weekday = new Intl.DateTimeFormat(document.documentElement.lang || "ar-EG", { weekday: "long" }).format(date);
-  const time = new Intl.DateTimeFormat(document.documentElement.lang || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(date);
+  // Same date locale as every other date on the screen (Arabic labels with Latin digits, or English),
+  // and a 12-hour clock in both: the chip is a time of day, not a 24-hour schedule column.
+  const locale = dateLocale(lang);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(date);
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: true }).format(date);
   return { text: `${weekday} ${time}`, tone: "b" };
 }
 

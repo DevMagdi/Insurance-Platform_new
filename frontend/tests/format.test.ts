@@ -55,10 +55,26 @@ describe("Egyptian formatting (spec §11)", () => {
   it("labels follow-ups as today / tomorrow / late", () => {
     const now = new Date("2026-10-26T09:00:00Z");
     const labels = { today: "اليوم", tomorrow: "غدًا", late: "تأخرت", next: "التالية" };
-    expect(followupLabel("2026-10-26T15:00:00Z", labels, now)).toEqual({ text: "اليوم", tone: "a" });
-    expect(followupLabel("2026-10-27T15:00:00Z", labels, now)).toEqual({ text: "غدًا", tone: "b" });
-    expect(followupLabel("2026-10-20T15:00:00Z", labels, now)).toEqual({ text: "تأخرت", tone: "r" });
-    expect(followupLabel(null, labels, now)).toEqual({ text: "التالية", tone: "b" });
+    expect(followupLabel("2026-10-26T15:00:00Z", labels, "ar", now)).toEqual({ text: "اليوم", tone: "a" });
+    expect(followupLabel("2026-10-27T15:00:00Z", labels, "ar", now)).toEqual({ text: "غدًا", tone: "b" });
+    expect(followupLabel("2026-10-20T15:00:00Z", labels, "ar", now)).toEqual({ text: "تأخرت", tone: "r" });
+    expect(followupLabel(null, labels, "ar", now)).toEqual({ text: "التالية", tone: "b" });
+  });
+
+  it("writes the weekday chip in the language it is handed", () => {
+    // The live board kept the English weekday after the UI was switched to Arabic, until a reload: the
+    // chip used to read `document.documentElement.lang`, which `changeLanguage` sets *after* i18next has
+    // re-rendered. The language now comes from the caller, so a re-render is enough.
+    const now = new Date("2026-10-26T09:00:00Z");
+    const labels = { today: "اليوم", tomorrow: "غدًا", late: "تأخرت", next: "التالية" };
+    const iso = "2026-10-29T17:00:00Z"; // a Thursday, whatever the machine's offset
+    const arabic = followupLabel(iso, labels, "ar", now).text;
+    const english = followupLabel(iso, labels, "en", now).text;
+    expect(arabic.startsWith("الخميس")).toBe(true);
+    expect(english.startsWith("Thursday")).toBe(true);
+    // one digit convention everywhere: Arabic labels, Latin digits (spec §11)
+    expect(arabic).toMatch(/[0-9]/);
+    expect(arabic).not.toMatch(/[٠-٩]/);
   });
 
   it("initials and renewal countdown", () => {

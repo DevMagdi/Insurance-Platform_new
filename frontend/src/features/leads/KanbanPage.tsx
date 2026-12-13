@@ -381,14 +381,18 @@ function LeadCard({
   onOpen: (lead: Lead) => void;
   onLost: (lead: Lead) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const drag = useDraggable({ id: lead.id, data: { status: lead.status }, disabled: !draggable });
-  const follow = followupLabel(lead.next_followup_at, {
-    today: t("leads.followupToday"),
-    tomorrow: t("leads.followupTomorrow"),
-    late: t("leads.followupLate"),
-    next: t("leads.followupNext"),
-  });
+  const follow = followupLabel(
+    lead.next_followup_at,
+    {
+      today: t("leads.followupToday"),
+      tomorrow: t("leads.followupTomorrow"),
+      late: t("leads.followupLate"),
+      next: t("leads.followupNext"),
+    },
+    i18n.language,
+  );
 
   return (
     <article
@@ -431,9 +435,14 @@ function LeadCard({
         <span className="tabular-nums">{lead.mobile ?? "—"}</span>
       </p>
 
-      <footer className="mt-2 flex items-center justify-between border-t border-line pt-2">
-        <span className="truncate text-[11.5px] text-muted">{lead.assignee_name ?? t("leads.unassigned")}</span>
-        <span className="flex items-center gap-1">
+      <footer className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
+        {/* The assignee wraps onto a second line instead of ellipsising: at the 196px column floor the
+            footer's actions leave it ~75px, and `truncate` cut "حسام مدير الحسابات" to "حسام مدير الحسا…".
+            Above that width it stays on one line. */}
+        <span className="line-clamp-2 min-w-0 text-[11.5px] leading-[15px] text-muted">
+          {lead.assignee_name ?? t("leads.unassigned")}
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
           {draggable ? (
             <button
               type="button"
