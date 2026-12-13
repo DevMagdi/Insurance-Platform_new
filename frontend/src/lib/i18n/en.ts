@@ -95,6 +95,7 @@ export const en: Messages = {
   },
   inbox: {
     title: "Unified request inbox",
+    filterOpen: "Open",
     subtitle: "WhatsApp, calls and email in one place",
     empty: "No requests match the filters",
     emptyOverdue: "No overdue requests — every open request is inside its SLA",

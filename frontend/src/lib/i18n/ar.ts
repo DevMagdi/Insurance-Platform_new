@@ -93,6 +93,9 @@ export const ar = {
   },
   inbox: {
     title: "صندوق الطلبات الموحد",
+    // the queue's first filter is "still open", not "new": labelled «جديد» it read as a status, next to the
+    // status badge on every row and the status dropdown in the thread header
+    filterOpen: "مفتوح",
     subtitle: "واتساب والمكالمات والإيميل في مكان واحد",
     empty: "لا توجد طلبات مطابقة للفلاتر",
     emptyOverdue: "لا توجد طلبات متأخرة — كل الطلبات المفتوحة داخل مهلة الـSLA",

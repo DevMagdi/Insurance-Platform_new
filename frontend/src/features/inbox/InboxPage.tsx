@@ -180,7 +180,7 @@ export default function InboxPage() {
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "open", label: t("status.new") },
+                { value: "open", label: t("inbox.filterOpen") },
                 { value: "overdue", label: t("status.overdue") },
                 { value: "all", label: t("common.all") },
               ]}
