@@ -3696,9 +3696,9 @@ export interface components {
          * LeadAssigneeOut
          * @description One row of the assign picker (`GET /leads/assignees`).
          *
-         *     Any active seat that can read a lead it was handed, not only sales reps: the office assigns a service
-         *     lead to service and a renewal to account management, and a picker that hides those seats sends the
-         *     manager to the API to do what the screen should have done.
+         *     Any active seat that can read a lead it was handed, not only sales reps: the office hands a renewal to
+         *     account management, and a picker that hides those seats sends the manager to the API to do what the
+         *     screen should have done. Customer service is absent on purpose — the office's own rule.
          */
         LeadAssigneeOut: {
             /**

@@ -150,8 +150,12 @@ because "we fixed 13" is only honest next to "the next run found 14".
 
 `_require_rep` كان يتحقّق من الوجود و`is_active` فقط، فكان يمكن إسناد Lead لمقعد **خدمة عملاء**:
 الـlead يخرج من الحوض، والمدير يُبلَّغ «1 moved»، ولا لوحة مبيعات (النطاق `assigned_to == me`) ولا
-طابور CS يعرضه بعدها. الآن: `_require_rep` يطلب `leads.view_own` (422 مع `details.required`)، وواجهة
-الاختيار تقرأ الحقيقة من الخادم (`TeamMemberOut.accepts_leads`) — والاثنان مغطّيان باختبارات.
+طابور CS يعرضه بعدها. **تاريخ — تجاوزه ADR-035:** الإصلاح وقتها كان رفض المقعد، والعيب الحقيقي كان قاعدة
+الرؤية. الآن `lead_predicate` تُقرأ من صلاحيات المقعد نفسه (`leads.view_all` / `leads.view_own` /
+`leads.view_assigned`)، فالـLead يظل ظاهرًا لمن يحمله أيًّا كان مقعده؛ و`_require_assignable` تقبل أي مقعد
+داخلي نشط يقرأ الـLead، وترفض **خدمة العملاء** بقرار المكتب (`NON_ASSIGNABLE_ROLES`) وترفض حساب البوابة
+والحساب الموقوف. الاختيار يقرأ `GET /leads/assignees`، والخادم والواجهة يقرآن القاعدة نفسها من
+`TeamMemberOut.accepts_leads` — والجميع مغطّى باختبارات.
 
 ### 2.5) العيب الأخير الذي كشفه المكدّس بعد إصلاح الصورة: `CORS_ORIGINS` يُسقط الـAPI عند الاستيراد
 

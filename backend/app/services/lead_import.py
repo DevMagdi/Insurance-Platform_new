@@ -286,15 +286,11 @@ async def _rep_lookup(session: AsyncSession) -> tuple[dict[str, UUID], dict[str,
 
     Ambiguous names are kept as a list so a collision reports itself instead of silently picking someone.
     """
-    from app.domain import permissions as P
-    from app.models.auth import Permission, role_permissions
+    # the same rule the picker and the assignment service use, imported rather than copied: a sheet that
+    # names a seat the picker would not offer must not import as assigned to it
+    from app.repositories.leads import assignable_role_ids
 
-    holder_roles = (
-        select(role_permissions.c.role_id)
-        .select_from(role_permissions)
-        .join(Permission, Permission.id == role_permissions.c.permission_id)
-        .where(Permission.code.in_(P.LEAD_HOLDER_PERMISSIONS))
-    )
+    holder_roles = assignable_role_ids()
     rows = (
         await session.execute(
             select(User.id, User.full_name, User.email)

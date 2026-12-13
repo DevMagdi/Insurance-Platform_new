@@ -235,7 +235,7 @@ async def list_activities(session: AsyncSession, lead_id: UUID, scope: Scope) ->
     return list((await session.execute(stmt)).scalars())
 
 
-def _holder_role_ids() -> Any:
+def assignable_role_ids() -> Any:
     """Subquery: the roles whose permission matrix lets a seat read a lead it was handed.
 
     A role name is a label, so the picker and the API both read the matrix (`leads.view_own`,
@@ -263,7 +263,7 @@ async def assignees(session: AsyncSession) -> list[dict[str, Any]]:
     stmt = (
         select(User, Role.code, Role.name)
         .join(Role, Role.id == User.role_id)
-        .where(User.deleted_at.is_(None), Role.id.in_(_holder_role_ids()))
+        .where(User.deleted_at.is_(None), Role.id.in_(assignable_role_ids()))
         .order_by(User.full_name)
     )
     rows = (await session.execute(stmt)).all()
@@ -311,7 +311,7 @@ async def rep_workload(session: AsyncSession) -> list[dict[str, Any]]:
         .join(Role, Role.id == User.role_id)
         # a deleted seat is nobody's workload; a suspended one still is — its open leads did not evaporate —
         # and `is_active` is what keeps it out of the redistribution picker
-        .where(Role.id.in_(_holder_role_ids()), User.deleted_at.is_(None))
+        .where(Role.id.in_(assignable_role_ids()), User.deleted_at.is_(None))
         .group_by(User.id, User.full_name, User.is_active, Role.code, Role.name)
         # deterministic order: the redistribute dialog renders this list as-is, and an unordered result put
         # whichever rep the planner returned first behind the first checkbox (R3: the e2e moved a lead to a

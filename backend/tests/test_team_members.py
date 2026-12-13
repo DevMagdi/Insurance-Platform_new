@@ -83,9 +83,13 @@ async def test_the_tab_cannot_mint_an_admin_or_a_portal_login(client) -> None:
             )
             assert refused.status_code == 403, (role, refused.text)
             assert refused.json()["details"]["allowed"] == ["account_manager", "customer_service", "sales_manager", "sales_rep"]
-        # and it cannot demote the one admin that exists: the roster does not contain them
+        # and it cannot demote the one admin that exists: the roster does not contain them.
+        # Selected by role, not by position: `/users` is ordered by name, so "the first row" stopped being
+        # the admin the moment a seat with an earlier name existed, and the assertion then tested an office
+        # seat the tab is *allowed* to touch.
         async with login(client, ADMIN) as admin:
-            admin_row = (await client.get("/api/v1/users", headers=admin)).json()[0]
+            everyone = (await client.get("/api/v1/users", headers=admin)).json()
+        admin_row = next(row for row in everyone if row["role"] == "system_admin")
         outside = await client.patch(f"/api/v1/sales-team/members/{admin_row['id']}", headers=auth, json={"is_active": False})
         assert outside.status_code == 404, outside.text
 

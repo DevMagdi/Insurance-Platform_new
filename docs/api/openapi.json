@@ -3306,7 +3306,7 @@
       },
       "LeadAssigneeOut": {
         "additionalProperties": true,
-        "description": "One row of the assign picker (`GET /leads/assignees`).\n\nAny active seat that can read a lead it was handed, not only sales reps: the office assigns a service\nlead to service and a renewal to account management, and a picker that hides those seats sends the\nmanager to the API to do what the screen should have done.",
+        "description": "One row of the assign picker (`GET /leads/assignees`).\n\nAny active seat that can read a lead it was handed, not only sales reps: the office hands a renewal to\naccount management, and a picker that hides those seats sends the manager to the API to do what the\nscreen should have done. Customer service is absent on purpose — the office's own rule.",
         "properties": {
           "accepts_leads": {
             "default": true,

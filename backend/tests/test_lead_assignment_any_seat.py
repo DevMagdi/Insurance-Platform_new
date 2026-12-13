@@ -219,8 +219,21 @@ async def test_the_picker_lists_every_seat_that_can_hold_a_lead(client, ids: dic
 
 
 async def test_the_picker_is_manager_only(client, ids: dict[str, dict[str, str]]) -> None:
-    async with login(client, REP_A) as rep:
-        assert (await client.get("/api/v1/leads/assignees", headers=rep)).status_code == 403
+    """`GET /leads/assignees` hands out the staff roster, so only the seats that may assign may read it.
+
+    Asserted per seat rather than on the one obvious case: the endpoint is new, and the population allowed
+    to call it is the whole point of it. `leads.assign` is the gate — a rep does not hold it, and a seat
+    that only *receives* leads (account management) does not either, even though it can read the leads it
+    was handed.
+    """
+    allowed = {"manager@brokerhub.test": 200, "admin@brokerhub.test": 200}
+    refused = {"rep_a@brokerhub.test": 403, "am@brokerhub.test": 403, "cs@brokerhub.test": 403, "owner@brokerhub.test": 403}
+    for email, status in {**allowed, **refused}.items():
+        async with login(client, email) as headers:
+            response = await client.get("/api/v1/leads/assignees", headers=headers)
+            assert response.status_code == status, f"{email}: {response.status_code} {response.text[:120]}"
+            if status == 403:
+                assert response.json()["details"]["missing"] == ["leads.assign"]
 
 
 async def test_a_rep_still_cannot_assign(client, ids: dict[str, dict[str, str]]) -> None:
