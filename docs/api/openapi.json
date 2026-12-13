@@ -577,6 +577,7 @@
           },
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -591,6 +592,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -605,6 +607,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -619,6 +622,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -3298,6 +3302,58 @@
           }
         },
         "title": "LeadAssign",
+        "type": "object"
+      },
+      "LeadAssigneeOut": {
+        "additionalProperties": true,
+        "description": "One row of the assign picker (`GET /leads/assignees`).\n\nAny active seat that can read a lead it was handed, not only sales reps: the office assigns a service\nlead to service and a renewal to account management, and a picker that hides those seats sends the\nmanager to the API to do what the screen should have done.",
+        "properties": {
+          "accepts_leads": {
+            "default": true,
+            "title": "Accepts Leads",
+            "type": "boolean"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "open_leads": {
+            "default": 0,
+            "title": "Open Leads",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Name"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "full_name",
+          "role"
+        ],
+        "title": "LeadAssigneeOut",
         "type": "object"
       },
       "LeadBoardColumnOut": {
@@ -7083,6 +7139,28 @@
             "format": "uuid",
             "title": "Rep Id",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "role_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Name"
           },
           "stages": {
             "additionalProperties": {
@@ -12961,6 +13039,32 @@
           }
         },
         "summary": "Redistribute a selection or the whole unassigned pool (managers only)",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/v1/leads/assignees": {
+      "get": {
+        "description": "The assign picker's list: every active seat that can hold a lead, with its current load.\n\nServed instead of letting the client reuse `/sales/team`: that payload is the sales board (counts, stage\nbars, conversion) and it answers a manager's question about the pipeline, not a picker's question about\npeople. It also used to be the *only* source the picker had, which is why a manager could not hand a\nlead to customer service even though the office does exactly that.",
+        "operationId": "getApiV1LeadsAssignees",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeadAssigneeOut"
+                  },
+                  "title": "Response Getapiv1Leadsassignees",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Who a lead may be handed to (any active seat that can see it afterwards)",
         "tags": [
           "leads"
         ]

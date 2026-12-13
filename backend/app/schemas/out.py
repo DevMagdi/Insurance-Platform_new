@@ -175,9 +175,30 @@ class LeadConvertOut(Open):
     account_owner_id: UUID | None = None
 
 
+class LeadAssigneeOut(Open):
+    """One row of the assign picker (`GET /leads/assignees`).
+
+    Any active seat that can read a lead it was handed, not only sales reps: the office hands a renewal to
+    account management, and a picker that hides those seats sends the manager to the API to do what the
+    screen should have done. Customer service is absent on purpose — the office's own rule.
+    """
+
+    user_id: UUID
+    full_name: str
+    role: str
+    role_name: str | None = None
+    open_leads: int = 0
+    is_active: bool = True
+    accepts_leads: bool = True
+
+
 class RepWorkloadOut(Open):
     rep_id: UUID
     name: str
+    #: which desk the seat sits at — the board lists every lead holder now, so "who is this" is answered
+    #: by the row itself instead of by the reader remembering the roster
+    role: str | None = None
+    role_name: str | None = None
     is_active: bool = True
     open_leads: int
     meetings: int

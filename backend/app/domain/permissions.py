@@ -7,6 +7,11 @@ from typing import Final
 # Permission slugs (must match `permissions.code` in the DB and the frontend route guards).
 LEADS_VIEW_OWN: Final = "leads.view_own"
 LEADS_VIEW_ALL: Final = "leads.view_all"
+#: a seat that is not in sales but can still be handed a lead (customer service, account manager). It
+#: grants exactly one thing: the leads *assigned to me*. That is what makes "assign to anyone" safe — the
+#: holder sees the lead without gaining the sales book, and the lead stops being invisible the moment it
+#: leaves the rep pool (which is the failure R3 was trying to prevent from the other direction).
+LEADS_VIEW_ASSIGNED: Final = "leads.view_assigned"
 LEADS_ASSIGN: Final = "leads.assign"
 LEADS_CONVERT: Final = "leads.convert"
 REQUESTS_VIEW: Final = "requests.view"
@@ -40,6 +45,7 @@ PORTAL_ACCESS: Final = "portal.access"
 ALL_PERMISSIONS: Final[tuple[str, ...]] = (
     LEADS_VIEW_OWN,
     LEADS_VIEW_ALL,
+    LEADS_VIEW_ASSIGNED,
     LEADS_ASSIGN,
     LEADS_CONVERT,
     REQUESTS_VIEW,
@@ -90,11 +96,14 @@ ROLE_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
         SETTINGS_MANAGE,
     ),
     "sales_rep": (LEADS_VIEW_OWN, LEADS_CONVERT, CLIENTS_VIEW_OWN, CLIENTS_MANAGE, INSURED_MANAGE),
+    # Customer service keeps the inbox and never the pipeline: the office asked for assignment "to anyone
+    # except customer service", so that seat carries no lead permission at all (see NON_ASSIGNABLE_ROLES).
     "customer_service": (REQUESTS_VIEW, REQUESTS_MANAGE, CALLS_LISTEN),
     "account_manager": (
         REQUESTS_VIEW,
         REQUESTS_MANAGE,
         CALLS_LISTEN,
+        LEADS_VIEW_ASSIGNED,
         CLIENTS_VIEW_ALL,
         INSURED_MANAGE,
         POLICIES_VIEW,
@@ -106,6 +115,19 @@ ROLE_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
     "client_owner": (),
     "client_contact": (),
 }
+
+#: permissions that make a seat able to *see* a lead it was handed. A role holding none of them cannot
+#: hold a lead: assignment would move the row somewhere its own holder is blind to it.
+LEAD_HOLDER_PERMISSIONS: Final[tuple[str, ...]] = (LEADS_VIEW_OWN, LEADS_VIEW_ALL, LEADS_VIEW_ASSIGNED)
+
+#: seats that may not hold a lead even though they are staff. Customer service is the office's own rule
+#: (the service desk works the inbox, not the pipeline); it is a product decision, so it is written down once
+#: here and read by the assign service, the picker and the team board instead of being repeated three times.
+NON_ASSIGNABLE_ROLES: Final[tuple[str, ...]] = ("customer_service",)
+
+#: portal logins are clients, not staff. A lead carries internal sales notes, other clients' comparisons and
+#: the rep's own reasoning, so it may never be parked on an account that signs in from outside the office.
+PORTAL_ROLES: Final[tuple[str, ...]] = ("client_owner", "client_contact")
 
 DEFAULT_ROLES: Final[dict[str, str]] = {
     "system_admin": "مدير النظام",

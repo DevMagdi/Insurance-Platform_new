@@ -16,7 +16,7 @@ import { Stepper } from "@/components/Stepper";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, formatMoney, formatNumber, relativeTime } from "@/lib/format";
-import type { LeadActivity, LeadDetail as LeadDetailType } from "@/lib/api/views";
+import type { LeadActivity, LeadAssignee, LeadDetail as LeadDetailType } from "@/lib/api/views";
 
 const STEPS = ["new", "contacted", "meeting_scheduled", "quote_sent", "won"] as const;
 
@@ -37,9 +37,11 @@ export default function LeadDetailPage() {
     queryKey: ["leads", leadId, "activities"],
     queryFn: () => api.get<LeadActivity[]>(`/leads/${leadId}/activities`),
   });
-  const reps = useQuery({
-    queryKey: ["sales", "team"],
-    queryFn: () => api.get<{ rep_id: string; name: string }[]>("/sales/team"),
+  // the picker's own list: every seat a lead may be handed to (anyone but customer service), not the sales
+  // board — that payload is counts and stage bars, and using it here is why only reps could be picked
+  const seats = useQuery({
+    queryKey: ["leads", "assignees"],
+    queryFn: () => api.get<LeadAssignee[]>("/leads/assignees"),
     enabled: isManager,
   });
   const [assignTo, setAssignTo] = useState<string>("");
@@ -97,8 +99,11 @@ export default function LeadDetailPage() {
   });
 
   const assign = useMutation({
-    mutationFn: () => api.post(`/leads/${leadId}/assign`, { assigned_to: assignTo || null }),
+    // the target is the argument, not the select's state: "unassign" is a real choice (a lead goes back to
+    // the pool), and reading the state there would have sent whatever was still selected
+    mutationFn: (target: string | null) => api.post(`/leads/${leadId}/assign`, { assigned_to: target }),
     onSuccess: () => {
+      setAssignTo("");
       invalidate();
       toast(t("leads.assignSaved"));
     },
@@ -304,15 +309,22 @@ export default function LeadDetailPage() {
               <p className="mb-2 text-[12.5px] text-muted">{t("leads.assignHint")}</p>
               <select className="field" value={assignTo} onChange={(event) => setAssignTo(event.target.value)} aria-label={t("leads.assign")}>
                 <option value="">{data.assignee_name ?? t("leads.unassigned")}</option>
-                {(reps.data ?? []).map((rep) => (
-                  <option key={rep.rep_id} value={rep.rep_id}>
-                    {rep.name}
-                  </option>
-                ))}
+                {(seats.data ?? [])
+                  .filter((seat) => seat.is_active && seat.user_id !== data.assignee_id)
+                  .map((seat) => (
+                    <option key={seat.user_id} value={seat.user_id}>
+                      {seat.role_name ? `${seat.full_name} — ${seat.role_name}` : seat.full_name}
+                    </option>
+                  ))}
               </select>
-              <Button full busy={assign.isPending} disabled={assignTo.length === 0 || assignTo === data.assignee_id} onClick={() => assign.mutate()}>
+              <Button full busy={assign.isPending} disabled={assignTo.length === 0} onClick={() => assign.mutate(assignTo)}>
                 {t("leads.saveAssign")}
               </Button>
+              {data.assignee_id ? (
+                <Button full variant="danger" busy={assign.isPending} onClick={() => assign.mutate(null)}>
+                  {t("leads.unassign")}
+                </Button>
+              ) : null}
             </Card>
           ) : null}
         </div>

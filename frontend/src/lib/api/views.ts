@@ -15,6 +15,8 @@ export type LeadBoardColumn = components["schemas"]["LeadBoardColumnOut"];
 export type LeadStats = components["schemas"]["LeadStatsOut"];
 export type LeadConvertResult = components["schemas"]["LeadConvertOut"];
 export type RepWorkload = components["schemas"]["RepWorkloadOut"];
+/** One row of `GET /leads/assignees` — a seat a lead may be handed to, with its load. */
+export type LeadAssignee = components["schemas"]["LeadAssigneeOut"];
 
 export type ClientRow = components["schemas"]["ClientOut"];
 export type ClientOverview = components["schemas"]["ClientOverviewOut"];

@@ -18,7 +18,9 @@ from app.domain import permissions as P
 from app.models.auth import User
 
 # Permission aliases (403 for missing perms; Scope still decides 404 for foreign rows).
-LeadsView = Annotated[User, Depends(require_any_perm(P.LEADS_VIEW_OWN, P.LEADS_VIEW_ALL))]
+# `leads.view_assigned` opens the *same* read endpoints, and the scope decides how little of them a seat
+# sees: an account-manager seat reads the leads assigned to it and nothing else.
+LeadsView = Annotated[User, Depends(require_any_perm(P.LEADS_VIEW_OWN, P.LEADS_VIEW_ALL, P.LEADS_VIEW_ASSIGNED))]
 LeadsConvert = Annotated[User, Depends(require_perm(P.LEADS_CONVERT))]
 LeadsAssign = Annotated[User, Depends(require_perm(P.LEADS_ASSIGN))]
 #: Uploading a file into everyone's pipeline is a manager action. `leads.view_all` is exactly the

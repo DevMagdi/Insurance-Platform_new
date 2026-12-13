@@ -84,8 +84,9 @@ async def list_members(session: AsyncSession, scope: Scope) -> list[dict[str, An
                 "role_name": role_name,
                 "is_active": user.is_active,
                 "open_leads": int(loads.get(user.id, 0) or 0),
-                # the redistribute picker filters on this: a customer-service seat is in the office but a
-                # lead handed to it disappears from every sales board (see `leads._require_rep`)
+                # the redistribute picker filters on this: a seat that cannot read a lead it was handed
+                # would take the lead out of every queue (see `leads._require_assignable`). It is served
+                # from the permission matrix, so it agrees with the API instead of with a role name.
                 "accepts_leads": str(role_code).lower() in owners,
                 "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             }
@@ -94,7 +95,12 @@ async def list_members(session: AsyncSession, scope: Scope) -> list[dict[str, An
 
 
 async def _lead_owning_roles(session: AsyncSession) -> set[str]:
-    """Role codes whose permissions include `leads.view_own` — the seats that can hold a lead."""
+    """Role codes whose permissions include any lead-reading permission — the seats that can hold a lead.
+
+    All three of them, not only `leads.view_own`: customer service and account management hold
+    `leads.view_assigned`, which is exactly what makes a hand-over to them visible to them.
+    """
+    from app.domain import permissions as P
     from app.models.auth import Permission, role_permissions
 
     rows = (
@@ -103,7 +109,7 @@ async def _lead_owning_roles(session: AsyncSession) -> set[str]:
             .select_from(Role)
             .join(role_permissions, role_permissions.c.role_id == Role.id)
             .join(Permission, Permission.id == role_permissions.c.permission_id)
-            .where(Permission.code == "leads.view_own")
+            .where(Permission.code.in_(P.LEAD_HOLDER_PERMISSIONS))
         )
     ).scalars()
     return {str(code).lower() for code in rows}

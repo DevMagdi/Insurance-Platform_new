@@ -19,7 +19,7 @@ import { Avatar, Badge, Button, Card, PageHeader, SectionTitle, StateBlock } fro
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api/client";
 import { formatNumber, formatPercent } from "@/lib/format";
-import type { BulkAssignResult, Lead, RepWorkload } from "@/lib/api/views";
+import type { BulkAssignResult, Lead, LeadAssignee, RepWorkload } from "@/lib/api/views";
 
 import { ImportLeadsDialog } from "./ImportLeadsDialog";
 import { TeamMembersCard } from "./TeamMembersCard";
@@ -45,6 +45,11 @@ export default function SalesTeamPage() {
   const [picked, setPicked] = useState<string[]>([]);
 
   const team = useQuery({ queryKey: ["sales", "team"], queryFn: () => api.get<RepWorkload[]>("/sales/team") });
+  // who the dialog may hand a lead to: the picker's list, so the dialog cannot offer a seat the API refuses
+  const seats = useQuery({
+    queryKey: ["leads", "assignees"],
+    queryFn: () => api.get<LeadAssignee[]>("/leads/assignees"),
+  });
   const unassigned = useQuery({
     queryKey: ["leads", "unassigned"],
     queryFn: () => api.get<{ items: Lead[]; total: number }>("/leads", { unassigned: true, page_size: 100 }),
@@ -232,8 +237,8 @@ export default function SalesTeamPage() {
       {redistributing ? (
         <RedistributeDialog
           // only a live seat can take work: the server refuses an inactive target with 422, and the dialog's
-          // own empty state already says «لا يوجد بيّاع نشط» — so the list it offers is the active one
-          reps={rows.filter((row) => row.is_active)}
+          // own empty state already says «لا يوجد مندوب نشط» — so the list it offers is the active one
+          reps={(seats.data ?? []).filter((seat) => seat.is_active)}
           poolTotal={poolTotal}
           selectedCount={picked.length}
           busy={redistribute.isPending}
@@ -269,7 +274,7 @@ function RedistributeDialog({
   onClose,
   busy,
 }: {
-  reps: RepWorkload[];
+  reps: LeadAssignee[];
   poolTotal: number;
   selectedCount: number;
   onSubmit: (input: { to: string[]; onlySelected: boolean }) => void;
@@ -312,15 +317,18 @@ function RedistributeDialog({
         <legend className="label">{t("leads.redistributePickReps")}</legend>
         <ul className="space-y-1.5">
           {reps.map((rep) => (
-            <li key={rep.rep_id}>
+            <li key={rep.user_id}>
               <label className="flex cursor-pointer items-center gap-2.5 rounded-btn border border-line px-3 py-2 text-[13px] hover:bg-[#FAFBFF]">
                 <input
                   type="checkbox"
-                  checked={to.includes(rep.rep_id)}
-                  onChange={(event) => setTo(event.target.checked ? [...to, rep.rep_id] : to.filter((id) => id !== rep.rep_id))}
+                  checked={to.includes(rep.user_id)}
+                  onChange={(event) => setTo(event.target.checked ? [...to, rep.user_id] : to.filter((id) => id !== rep.user_id))}
                 />
-                <Avatar name={rep.name} size={26} />
-                <span className="min-w-0 flex-1 truncate font-semibold text-ink">{rep.name}</span>
+                <Avatar name={rep.full_name} size={26} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-ink">
+                  {rep.full_name}
+                  {rep.role_name ? <span className="ms-1 text-[11px] font-normal text-muted">· {rep.role_name}</span> : null}
+                </span>
                 <span className="shrink-0 text-[12px] text-muted" dir="ltr">
                   {formatNumber(rep.open_leads)}
                 </span>

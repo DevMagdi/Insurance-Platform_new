@@ -109,7 +109,7 @@ async def test_a_seat_can_be_moved_and_switched_off(client) -> None:
         assert moved.status_code == 200, moved.text
         assert moved.json()["role"] == "customer_service"
     async with login(client, "moving@brokerhub.test") as mover:
-        # a CS agent reads the inbox but has no business in the pipeline
+        # a CS agent reads the inbox and has no business in the pipeline
         assert (await client.get("/api/v1/requests", headers=mover)).status_code == 200
         assert (await client.get("/api/v1/leads", headers=mover)).status_code == 403
 
@@ -226,6 +226,8 @@ async def test_the_roster_exposes_the_lead_owning_flag(client) -> None:
     rep = next(row for row in roster["members"] if row["role"] == "sales_rep")
     cs = next((row for row in roster["members"] if row["role"] == "customer_service"), None)
     assert rep["accepts_leads"] is True
+    # customer service is not a seat a lead may be handed to — the office's rule, served as a flag so the
+    # picker and the API agree instead of the client guessing from a role name
     if cs is not None:
         assert cs["accepts_leads"] is False
 

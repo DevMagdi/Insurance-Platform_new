@@ -34,7 +34,7 @@ type NavItem = NavItemModel & { labelKey: string; icon: ReactNode };
 const NAV: NavItem[] = [
   { to: "/dashboard", labelKey: "nav.dashboard", icon: <LayoutDashboard size={20} strokeWidth={1.8} />, perms: ["requests.view"] },
   { to: "/inbox", labelKey: "nav.inbox", icon: <Inbox size={20} strokeWidth={1.8} />, perms: ["requests.view"], showOpenBadge: true },
-  { to: "/leads", labelKey: "nav.leads", icon: <KanbanSquare size={20} strokeWidth={1.8} />, perms: ["leads.view_own", "leads.view_all"] },
+  { to: "/leads", labelKey: "nav.leads", icon: <KanbanSquare size={20} strokeWidth={1.8} />, perms: ["leads.view_own", "leads.view_all", "leads.view_assigned"] },
   { to: "/clients", labelKey: "nav.clients", icon: <FolderOpen size={20} strokeWidth={1.8} />, perms: ["clients.view_own", "clients.view_all"] },
   { to: "/sales-team", labelKey: "leads.team", icon: <Users size={20} strokeWidth={1.8} />, permsAll: ["leads.view_all", "leads.assign"] },
   { to: "/policies", labelKey: "nav.policies", icon: <ClipboardList size={20} strokeWidth={1.8} />, perms: ["policies.view"] },

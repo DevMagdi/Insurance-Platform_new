@@ -38,6 +38,7 @@ from app.models.requests import (
 )
 from app.repositories import requests_repo as repo
 from app.services import audit
+from app.services import users as users_svc
 
 if TYPE_CHECKING:
     from app.schemas.requests import RequestCreate, RequestUpdate
@@ -225,7 +226,16 @@ async def change_status(
 async def assign(
     session: AsyncSession, actor: User, scope: Scope, request_id: UUID, *, to_user_id: UUID | None, ip: str | None = None
 ) -> ServiceRequest:
+    """Hand a request to a colleague.
+
+    The target used to be written straight into the row: any uuid the caller sent was accepted, including a
+    deleted seat, a suspended one, a portal login or an id that does not exist at all. The request then
+    belonged to nobody reachable while the inbox said it was assigned — the queue counted it as covered and
+    no one was working it. It goes through the same check leads use now.
+    """
     request = await get(session, request_id, scope)
+    if to_user_id is not None:
+        await users_svc.require_assignable(session, to_user_id)
     previous = request.assigned_to
     request.assigned_to = to_user_id
     request.last_activity_at = datetime.now(UTC)

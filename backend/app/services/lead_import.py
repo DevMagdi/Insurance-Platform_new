@@ -26,7 +26,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, ValidationFailed
@@ -278,15 +278,28 @@ async def _type_lookup(session: AsyncSession) -> dict[str, tuple[UUID, str]]:
 
 
 async def _rep_lookup(session: AsyncSession) -> tuple[dict[str, UUID], dict[str, list[UUID]]]:
-    """Active `sales_rep` users, by e-mail and by name — the same population `/sales/team` lists.
+    """Active seats that can hold a lead, by e-mail and by name — the same population the picker lists.
+
+    It used to be `sales_rep` only, so a sheet that named a customer-service owner for a service lead was
+    imported as "no such rep — stays unassigned". The sheet names a person, and the office does assign to
+    seats outside sales; the rule that decides who may hold a lead lives in one place and this reads it.
 
     Ambiguous names are kept as a list so a collision reports itself instead of silently picking someone.
     """
+    from app.domain import permissions as P
+    from app.models.auth import Permission, role_permissions
+
+    holder_roles = (
+        select(role_permissions.c.role_id)
+        .select_from(role_permissions)
+        .join(Permission, Permission.id == role_permissions.c.permission_id)
+        .where(Permission.code.in_(P.LEAD_HOLDER_PERMISSIONS))
+    )
     rows = (
         await session.execute(
             select(User.id, User.full_name, User.email)
             .join(Role, Role.id == User.role_id)
-            .where(func.lower(Role.code) == "sales_rep", User.is_active.is_(True), User.deleted_at.is_(None))
+            .where(Role.id.in_(holder_roles), User.is_active.is_(True), User.deleted_at.is_(None))
         )
     ).all()
     by_email: dict[str, UUID] = {}

@@ -25,6 +25,7 @@ from app.schemas.leads import (
 )
 from app.schemas.out import (
     LeadActivityOut,
+    LeadAssigneeOut,
     LeadBoardOut,
     LeadBulkAssignOut,
     LeadConvertOut,
@@ -84,7 +85,9 @@ async def change_status(lead_id: UUID, body: LeadStatusUpdate, session: DbSessio
 @router.post("/leads/{lead_id}/assign", summary="Assign / re-assign (managers only)")
 async def assign(lead_id: UUID, body: LeadAssign, session: DbSession, scope: ScopeDep, actor: LeadsAssign) -> dict[str, Any]:
     raw = body.assigned_to
-    lead = await svc.assign(session, actor, scope, lead_id, to_user_id=UUID(str(raw)) if raw else None)
+    # `reason` was accepted by the schema and then dropped on the floor: the dialog asked the manager why,
+    # and the timeline never said. It is the same argument the bulk path already passed through.
+    lead = await svc.assign(session, actor, scope, lead_id, to_user_id=UUID(str(raw)) if raw else None, reason=body.reason)
     await session.commit()
     return lead_brief(lead)
 
@@ -191,6 +194,22 @@ async def team(session: DbSession, scope: ScopeDep) -> list[dict[str, Any]]:
         row["stages_pct"] = {k: round((v / total) * 100.0) for k, v in row["stages"].items()}
         row["load"] = "high" if row["open_leads"] > 20 else "balanced"
     return rows
+
+
+@router.get(
+    "/leads/assignees",
+    summary="Who a lead may be handed to (any active seat that can see it afterwards)",
+    response_model=list[LeadAssigneeOut],
+)
+async def assignable_seats(session: DbSession, actor: LeadsAssign) -> list[dict[str, Any]]:
+    """The assign picker's list: every active seat that can hold a lead, with its current load.
+
+    Served instead of letting the client reuse `/sales/team`: that payload is the sales board (counts, stage
+    bars, conversion) and it answers a manager's question about the pipeline, not a picker's question about
+    people. It also used to be the *only* source the picker had, which is why a manager could not hand a
+    lead to customer service even though the office does exactly that.
+    """
+    return await repo.assignees(session)
 
 
 @router.get("/leads/{lead_id}", response_model=LeadDetailOut)

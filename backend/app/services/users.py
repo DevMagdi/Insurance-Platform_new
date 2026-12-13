@@ -68,7 +68,37 @@ async def _scope_names(session: AsyncSession, user_id: UUID) -> list[dict[str, s
 
 #: the two codes from `permissions.DEFAULT_ROLES` that describe a portal account rather than a seat in
 #: the office — they are meaningless without the client they belong to
-_PORTAL_ROLES = frozenset({"client_owner", "client_contact"})
+_PORTAL_ROLES = frozenset(P.PORTAL_ROLES)
+
+
+async def require_assignable(session: AsyncSession, user_id: UUID, *, field: str = "assigned_to") -> User:
+    """The one check behind "hand this record to that person", shared by every assign path.
+
+    Existence, `is_active` and `deleted_at` are the obvious three. The fourth is the one that used to be
+    missing everywhere except leads: a portal login is a *client*, so parking an internal record on one
+    either hands outside data to a customer or hides the record from every colleague — both are silent,
+    and both are found later by whoever notices the work stopped moving.
+
+    Raises `ValidationFailed` (422) naming the field, because the caller is a picker and its answer is a
+    form error, not a 404 it cannot explain.
+    """
+    target = await session.get(User, user_id)
+    if target is None or target.deleted_at is not None:
+        raise ValidationFailed(
+            "That user does not exist",
+            details=[{"field": field, "message": "المستخدم غير موجود", "type": "unknown_reference"}],
+        )
+    if not target.is_active:
+        raise ValidationFailed(
+            "That account is inactive",
+            details=[{"field": field, "message": "الحساب موقوف", "type": "inactive_target"}],
+        )
+    if target.is_portal_only or (target.portal_link is not None and target.role.code in _PORTAL_ROLES):
+        raise ValidationFailed(
+            "A portal account cannot hold internal records",
+            details=[{"field": field, "message": "حساب بوابة عميل — ليس مقعدًا داخليًا", "type": "portal_target"}],
+        )
+    return target
 
 
 async def create_user(

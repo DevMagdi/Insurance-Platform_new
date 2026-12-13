@@ -1084,6 +1084,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leads/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a lead may be handed to (any active seat that can see it afterwards)
+         * @description The assign picker's list: every active seat that can hold a lead, with its current load.
+         *
+         *     Served instead of letting the client reuse `/sales/team`: that payload is the sales board (counts, stage
+         *     bars, conversion) and it answers a manager's question about the pipeline, not a picker's question about
+         *     people. It also used to be the *only* source the picker had, which is why a manager could not hand a
+         *     lead to customer service even though the office does exactly that.
+         */
+        get: operations["getApiV1LeadsAssignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads/board": {
         parameters: {
             query?: never;
@@ -2558,22 +2583,34 @@ export interface components {
              * @default false
              */
             confirm: boolean;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_postApiV1InsurersImport-Csv */
         "Body_postApiV1InsurersImport-Csv": {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_postApiV1LeadsImport */
         Body_postApiV1LeadsImport: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_postApiV1RequestsRequestIdAttachments */
         Body_postApiV1RequestsRequestIdAttachments: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** CallOut */
@@ -3654,6 +3691,44 @@ export interface components {
             assigned_to?: string | null;
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * LeadAssigneeOut
+         * @description One row of the assign picker (`GET /leads/assignees`).
+         *
+         *     Any active seat that can read a lead it was handed, not only sales reps: the office assigns a service
+         *     lead to service and a renewal to account management, and a picker that hides those seats sends the
+         *     manager to the API to do what the screen should have done.
+         */
+        LeadAssigneeOut: {
+            /**
+             * Accepts Leads
+             * @default true
+             */
+            accepts_leads: boolean;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Open Leads
+             * @default 0
+             */
+            open_leads: number;
+            /** Role */
+            role: string;
+            /** Role Name */
+            role_name?: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        } & {
+            [key: string]: unknown;
         };
         /** LeadBoardColumnOut */
         LeadBoardColumnOut: {
@@ -5028,6 +5103,10 @@ export interface components {
              * Format: uuid
              */
             rep_id: string;
+            /** Role */
+            role?: string | null;
+            /** Role Name */
+            role_name?: string | null;
             /** Stages */
             stages?: {
                 [key: string]: number;
@@ -7976,6 +8055,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getApiV1LeadsAssignees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadAssigneeOut"][];
                 };
             };
         };

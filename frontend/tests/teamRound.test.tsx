@@ -56,6 +56,16 @@ const REPS = [
   },
 ];
 const ACTIVE_REP_COUNT = REPS.filter((row) => row.is_active).length;
+/** `GET /leads/assignees` — the dialog's own target list, which is what it reads now (not the sales board). */
+const SEATS = REPS.map((row) => ({
+  user_id: row.rep_id,
+  full_name: row.name,
+  role: "sales_rep",
+  role_name: "بياع",
+  open_leads: row.open_leads,
+  is_active: row.is_active,
+  accepts_leads: true,
+}));
 const POOL = [
   {
     id: "l1",
@@ -156,6 +166,8 @@ vi.mock("@/lib/api/client", () => {
   const get = (path: string) => {
     if (path.startsWith("/sales-team/members")) return Promise.resolve(ROSTER);
     if (path.startsWith("/sales/team")) return Promise.resolve(REPS);
+    // before the `/leads` page branch: the picker's list is an array, not a page object
+    if (path.startsWith("/leads/assignees")) return Promise.resolve(SEATS);
     if (path.startsWith("/leads"))
       return Promise.resolve({
         items: POOL,

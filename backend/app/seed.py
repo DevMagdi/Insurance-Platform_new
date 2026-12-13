@@ -66,7 +66,7 @@ from app.models.requests import (
 
 RNG = random.Random(20261026)
 REPS = [
-    ("sara.elsayed@brokerhub.test", "سara السيد"),
+    ("sara.elsayed@brokerhub.test", "سارة السيد"),
     ("mostafa.adel@brokerhub.test", "مصطفى عادل"),
     ("nour.fahmy@brokerhub.test", "نور فهمي"),
     ("karim.hassan@brokerhub.test", "كريم حسن"),

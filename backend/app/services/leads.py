@@ -11,11 +11,13 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import sqlalchemy as sa
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.core.scope import Scope
 from app.domain import lead_fsm
+from app.domain import permissions as P
 from app.domain.enums import (
     ActivityType,
     ClientStatus,
@@ -25,13 +27,14 @@ from app.domain.enums import (
     PolicyStatus,
 )
 from app.domain.phone import normalize_mobile
-from app.models.auth import User
+from app.models.auth import Permission, Role, User, role_permissions
 from app.models.clients import Client, ClientContact
 from app.models.leads import Lead, LeadMeeting
 from app.models.masters import InsuranceType, Insurer
 from app.models.phase2 import Policy
 from app.repositories import leads as repo
 from app.services import audit
+from app.services import users as users_svc
 
 if TYPE_CHECKING:
     from app.schemas.leads import LeadCreate, LeadStatusUpdate, LeadUpdate
@@ -71,13 +74,12 @@ async def create(session: AsyncSession, actor: User, scope: Scope, payload: Lead
             if not payload.allow_duplicate:
                 # Screen 10 wants a live warning + link to the existing lead.
                 raise Conflict(str(duplicate["message"]), details=duplicate)
-        elif await repo.mobile_exists_anywhere(session, mobile):
-            # Owned by another rep: refuse the duplicate, but never leak whose it is.
-            if not payload.allow_duplicate:
-                raise Conflict(
-                    "This mobile number already exists on another rep's lead. Ask a manager to redistribute.",
-                    details={"duplicate_hidden": True},
-                )
+        # Owned by another rep: refuse the duplicate, but never leak whose it is.
+        elif await repo.mobile_exists_anywhere(session, mobile) and not payload.allow_duplicate:
+            raise Conflict(
+                "This mobile number already exists on another rep's lead. Ask a manager to redistribute.",
+                details={"duplicate_hidden": True},
+            )
 
     if scope.can("leads.assign"):
         assigned_to = payload.assigned_to  # a manager may seed the pool with an explicit owner (or none)
@@ -89,7 +91,10 @@ async def create(session: AsyncSession, actor: User, scope: Scope, payload: Lead
     # surfaced as an IntegrityError. An explicit answer names the field, which is what the form needs.
     await _require_ref(session, InsuranceType, payload.insurance_type_id, "insurance_type_id")
     await _require_ref(session, Insurer, payload.current_insurer_id, "current_insurer_id")
-    await _require_ref(session, User, assigned_to, "assigned_to")
+    # A manager may seed the pool with an explicit owner. That owner goes through the same rule as a
+    # re-assignment: a lead created onto a suspended seat or a portal login is just as lost as one moved there.
+    if assigned_to is not None:
+        await _require_assignable(session, assigned_to)
 
     lead = Lead(
         type=ClientType(payload.type),
@@ -118,7 +123,7 @@ async def create(session: AsyncSession, actor: User, scope: Scope, payload: Lead
             session,
             lead_id=lead.id,
             type_=ActivityType.ASSIGNMENT,
-            body=f"assigned → {assigned_to}",
+            body=f"assigned → {await _name_of(session, assigned_to)}",
             meta={"assigned_to": str(assigned_to)},
             actor_id=actor.id,
         )
@@ -220,11 +225,17 @@ async def _apply_assignment(
     """
     previous = lead.assigned_to
     lead.assigned_to = to_user_id
+    # Assign the *relationship*, not only the FK. The lead the caller serializes is this very object, and
+    # its `assignee` was loaded with the old owner: setting `assigned_to` alone left the response naming
+    # the previous holder while the row was already correct (found by running the assign endpoint — the
+    # database and the next GET were right, so only a client trusting the response body saw it).
+    target = None if to_user_id is None else await session.get(User, to_user_id)
+    lead.assignee = target
     await session.flush()
     # `meta` keeps the machine ids, the human line names the people — a manager reading a lead's history
     # should not have to look up two uuids to learn who handed the lead to whom.
     from_name = "unassigned" if previous is None else await _name_of(session, previous)
-    to_name = "unassigned" if to_user_id is None else await _name_of(session, to_user_id)
+    to_name = "unassigned" if target is None else target.full_name
     label = to_name
     verb = {"redistribute": "redistributed", "import": "imported"}.get(via, "assigned" if previous is None else "reassigned")
     body = f"{verb}: {from_name} → {to_name}"
@@ -252,44 +263,67 @@ async def _apply_assignment(
 
 
 async def assign(
-    session: AsyncSession, actor: User, scope: Scope, lead_id: UUID, *, to_user_id: UUID | None, ip: str | None = None
+    session: AsyncSession,
+    actor: User,
+    scope: Scope,
+    lead_id: UUID,
+    *,
+    to_user_id: UUID | None,
+    reason: str | None = None,
+    ip: str | None = None,
 ) -> Lead:
-    """Re-assignment is manager-only (spec §6). The event is recorded on the timeline."""
+    """Assignment is a manager action, to any seat that can read the lead afterwards. The timeline records it."""
     if not scope.can("leads.assign"):
         raise Forbidden("Only a manager can re-assign leads")
     lead = await _require(session, lead_id, scope)  # managers can reach every lead
     if to_user_id is not None:
-        await _require_rep(session, to_user_id)
-    await _apply_assignment(session, actor, lead, to_user_id=to_user_id, ip=ip)
+        await _require_assignable(session, to_user_id)
+    await _apply_assignment(session, actor, lead, to_user_id=to_user_id, ip=ip, reason=reason)
     return lead
 
 
-async def _require_rep(session: AsyncSession, user_id: UUID) -> User:
-    """The seat a lead may be handed to: an active user whose role actually owns leads.
+async def _require_assignable(session: AsyncSession, user_id: UUID) -> User:
+    """The seat a lead may be handed to: any active staff account that can then *see* it.
 
-    Existence and `is_active` were the only checks until R3, so the redistribute dialog — which lists every
-    office seat, customer service included — could hand a lead to a CS agent. The API accepted it, the
-    manager was told "1 moved", and the lead then belonged to a desk that never sees the sales board: it was
-    invisible to every rep and to the CS queue as well. Ownership is a *rep* property, so it is checked
-    against the role's own permissions (`leads.view_own`), the same predicate the scope resolver uses.
+    This used to require a `sales_rep` seat (`leads.view_own`), because a lead handed to a customer-service
+    desk left every board that existed at the time: the boards filtered on `assigned_to` inside a scope
+    that gave that desk nothing, so the lead was visible to nobody. The restriction was the workaround.
+    The real defect was the visibility rule, and it is fixed where it belongs (`scope_filters.lead_predicate`:
+    a lead is always visible to the seat holding it, whatever that seat is). With that in place the seat
+    restriction only has to express the office's own decision — «أي حد غير خدمة العملاء»: any internal seat
+    except customer service, which keeps the inbox and not the pipeline.
+
+    What the check enforces: a real, active, internal seat that can *see* a lead (it carries a lead-reading
+    permission, so the row cannot be moved somewhere its own holder is blind to it), that is not a
+    customer-service seat, and that is not a portal login — a portal account is a client, and a lead carries
+    internal notes about other clients. Each refusal is a 422 naming the field, because the caller is a
+    picker and its answer is a form error.
     """
-    target = await session.get(User, user_id)
-    if target is None or not target.is_active or target.deleted_at is not None:
-        raise ValidationFailed("Target rep does not exist or is inactive", details={"user_id": str(user_id)})
-    if not await _owns_leads(session, target):
+    target = await users_svc.require_assignable(session, user_id, field="assigned_to")
+    if target.role.code in P.NON_ASSIGNABLE_ROLES:
         raise ValidationFailed(
-            "Target seat cannot own leads (a sales rep seat is required)",
-            details={"user_id": str(user_id), "required": "leads.view_own"},
+            "Customer service seats cannot hold leads",
+            details=[{"field": "assigned_to", "message": "خدمة العملاء لا تستقبل ليدات", "type": "non_assignable_role"}],
+        )
+    held = await _lead_permissions(session, target)
+    if not held & set(P.LEAD_HOLDER_PERMISSIONS):
+        raise ValidationFailed(
+            "That seat cannot see a lead, so it cannot be given one",
+            details={
+                "user_id": str(user_id),
+                "role": target.role.code,
+                "required_any_of": list(P.LEAD_HOLDER_PERMISSIONS),
+            },
         )
     return target
 
 
-async def _owns_leads(session: AsyncSession, user: User) -> bool:
-    """True when the user's role carries `leads.view_own` — the permission that makes a seat a rep seat."""
-    from sqlalchemy import select
+async def _lead_permissions(session: AsyncSession, user: User) -> set[str]:
+    """The lead permissions the user's role carries — read from `role_permissions`, not from a role name.
 
-    from app.models.auth import Permission, Role, role_permissions
-
+    A role name is a label; a permission is the rule. Reading the matrix also means a custom role granted
+    `leads.view_all` from screen 15 can hold leads without this module knowing its name.
+    """
     codes = (
         await session.execute(
             select(Permission.code)
@@ -299,7 +333,7 @@ async def _owns_leads(session: AsyncSession, user: User) -> bool:
             .where(Role.id == user.role_id)
         )
     ).scalars()
-    return "leads.view_own" in set(codes)
+    return {code for code in codes if str(code).startswith("leads.")}
 
 
 async def assign_bulk(
@@ -324,7 +358,7 @@ async def assign_bulk(
         raise Forbidden("Only a manager can re-assign leads", details={"required": ["leads.assign"]})
     targets = []
     for user_id in dict.fromkeys(to):  # the picker can repeat a rep; the split should not
-        targets.append(await _require_rep(session, user_id))
+        targets.append(await _require_assignable(session, user_id))
 
     if unassigned_only:
         ids = await repo.unassigned_ids(session, scope)

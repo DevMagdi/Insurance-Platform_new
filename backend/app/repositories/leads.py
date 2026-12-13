@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.pagination import PageParams
 from app.core.scope import Scope
+from app.domain import permissions as P
 from app.domain.enums import ActivityType, LeadStatus
 from app.models.auth import Role, User
 from app.models.leads import Lead, LeadActivity, LeadMeeting
@@ -234,12 +235,73 @@ async def list_activities(session: AsyncSession, lead_id: UUID, scope: Scope) ->
     return list((await session.execute(stmt)).scalars())
 
 
+def _holder_role_ids() -> Any:
+    """Subquery: the roles whose permission matrix lets a seat read a lead it was handed.
+
+    A role name is a label, so the picker and the API both read the matrix (`leads.view_own`,
+    `leads.view_all`, `leads.view_assigned`) — a custom role granted one of them from screen 15 can hold a
+    lead without this module knowing its name, and a role that loses them stops being offered.
+    """
+    from app.models.auth import Permission, role_permissions
+
+    return (
+        select(role_permissions.c.role_id)
+        .select_from(role_permissions)
+        .join(Permission, Permission.id == role_permissions.c.permission_id)
+        .join(Role, Role.id == role_permissions.c.role_id)
+        .where(Permission.code.in_(P.LEAD_HOLDER_PERMISSIONS), Role.code.notin_(P.NON_ASSIGNABLE_ROLES))
+    )
+
+
+async def assignees(session: AsyncSession) -> list[dict[str, Any]]:
+    """Every seat a lead may be handed to, with the load it already carries — the assign picker's source.
+
+    `accepts_leads` is `True` for every row by construction (the list *is* the set of seats that can hold a
+    lead); it is served anyway so the client keeps reading one flag instead of re-deriving the rule, and so
+    a suspended seat — which stays in the list, marked — is visibly not a target.
+    """
+    stmt = (
+        select(User, Role.code, Role.name)
+        .join(Role, Role.id == User.role_id)
+        .where(User.deleted_at.is_(None), Role.id.in_(_holder_role_ids()))
+        .order_by(User.full_name)
+    )
+    rows = (await session.execute(stmt)).all()
+    counts = (
+        await session.execute(
+            select(Lead.assigned_to, func.count(Lead.id).filter(Lead.status.notin_([LeadStatus.WON, LeadStatus.LOST])))
+            .where(Lead.assigned_to.is_not(None), Lead.deleted_at.is_(None))
+            .group_by(Lead.assigned_to)
+        )
+    ).all()
+    loads: dict[UUID, int] = {owner: int(value or 0) for owner, value in counts if owner is not None}
+    return [
+        {
+            "user_id": str(user.id),
+            "full_name": user.full_name,
+            "role": str(role_code),
+            "role_name": str(role_name),
+            "open_leads": loads.get(user.id, 0),
+            "is_active": bool(user.is_active),
+            "accepts_leads": True,
+        }
+        for user, role_code, role_name in rows
+    ]
+
+
 async def rep_workload(session: AsyncSession) -> list[dict[str, Any]]:
-    """Screen 7: per-rep counts + stage distribution (managers only, see router gate)."""
+    """Screen 7: per-seat counts + stage distribution (managers only, see router gate).
+
+    Every seat that can hold a lead is listed, not only `sales_rep`: once a lead may be handed to customer
+    service or to an account manager, a board that lists reps only hides exactly the leads that left the
+    sales pool — the R3 symptom, reached from the other side.
+    """
     stmt = (
         select(
             User.id,
             User.full_name,
+            Role.code.label("role_code"),
+            Role.name.label("role_name"),
             func.count(Lead.id).filter(Lead.status.notin_([LeadStatus.WON, LeadStatus.LOST])).label("open_leads"),
             func.count(Lead.id).filter(Lead.status == LeadStatus.MEETING_SCHEDULED).label("meetings"),
             func.count(Lead.id).filter(Lead.status == LeadStatus.WON).label("won"),
@@ -249,8 +311,8 @@ async def rep_workload(session: AsyncSession) -> list[dict[str, Any]]:
         .join(Role, Role.id == User.role_id)
         # a deleted seat is nobody's workload; a suspended one still is — its open leads did not evaporate —
         # and `is_active` is what keeps it out of the redistribution picker
-        .where(func.lower(Role.code) == "sales_rep", User.deleted_at.is_(None))
-        .group_by(User.id, User.full_name, User.is_active)
+        .where(Role.id.in_(_holder_role_ids()), User.deleted_at.is_(None))
+        .group_by(User.id, User.full_name, User.is_active, Role.code, Role.name)
         # deterministic order: the redistribute dialog renders this list as-is, and an unordered result put
         # whichever rep the planner returned first behind the first checkbox (R3: the e2e moved a lead to a
         # seat created minutes earlier in the same run, and no seeded rep could see it)
@@ -272,6 +334,8 @@ async def rep_workload(session: AsyncSession) -> list[dict[str, Any]]:
         {
             "rep_id": str(r.id),
             "name": r.full_name,
+            "role": str(r.role_code),
+            "role_name": str(r.role_name),
             "open_leads": int(r.open_leads),
             "meetings": int(r.meetings),
             "won": int(r.won),

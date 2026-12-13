@@ -110,12 +110,21 @@ async def bootstrap(session: AsyncSession) -> None:
         ("rep_a", "sales_rep"),
         ("rep_b", "sales_rep"),
         ("cs", "customer_service"),
+        ("am", "account_manager"),
         ("owner", "client_owner"),
     ):
         user = User(
             email=f"{key}@brokerhub.test",
             password_hash=hash_password(PASSWORD),
-            full_name={"admin": "Admin", "manager": "Manager", "rep_a": "Rep A", "rep_b": "Rep B", "cs": "CS Agent", "owner": "Owner"}[key],
+            full_name={
+                "admin": "Admin",
+                "manager": "Manager",
+                "rep_a": "Rep A",
+                "rep_b": "Rep B",
+                "cs": "CS Agent",
+                "am": "Account Manager",
+                "owner": "Owner",
+            }[key],
             role_id=roles[role_code].id,
         )
         session.add(user)
@@ -165,7 +174,7 @@ async def ids(client) -> dict[str, dict[str, str]]:
     async with maker() as session:
         users = {
             key: str((await session.execute(select(User).where(User.email == f"{key}@brokerhub.test"))).scalar_one().id)
-            for key in ("admin", "manager", "rep_a", "rep_b", "cs", "owner")
+            for key in ("admin", "manager", "rep_a", "rep_b", "cs", "am", "owner")
         }
         leads = {
             name: str((await session.execute(select(Lead).where(Lead.name == f"ليد {name}"))).scalar_one().id) for name in ("ألف", "باء")

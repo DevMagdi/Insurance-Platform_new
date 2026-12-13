@@ -19,6 +19,7 @@ import sqlalchemy as sa
 from sqlalchemy import Select, select
 
 from app.core.scope import Scope
+from app.domain import permissions as P
 from app.models.clients import Client
 from app.models.leads import Lead
 from app.models.requests import ServiceRequest
@@ -33,20 +34,26 @@ def _client_id_in(ids: frozenset[Any]) -> Any:
 
 
 def lead_predicate(scope: Scope) -> Any:
-    if scope.mode == "all":
+    """A lead is visible to the seats that may read it, and always to the seat that holds it.
+
+    The rule is per permission, not per scope mode: `Scope.mode` is one value shared by every entity type
+    (leads, clients, requests), and a customer-service seat is `all` for clients while it must never read
+    the sales book. Deciding leads by their own permissions is what lets a lead be assigned to *any* user
+    without widening anybody's view:
+
+    * `leads.view_all` — managers and admins: the whole pipeline;
+    * `leads.view_own` / `leads.view_assigned` — reps, and the desks a lead may be handed to: only the
+      leads whose `assigned_to` is me. The two slugs differ in intent (a book vs. a hand-over), not in SQL,
+      because "mine" is the same row either way — and it is the only predicate that survives the lead
+      leaving the rep pool.
+    """
+    if scope.mode in {"portal_client", "none"}:
+        return _NONE_MATCH
+    if scope.can(P.LEADS_VIEW_ALL):
         return sa.true()
-    if scope.mode == "owner":
+    if scope.can_any(P.LEADS_VIEW_OWN, P.LEADS_VIEW_ASSIGNED):
         return Lead.assigned_to == scope.user_id
-    if scope.mode == "seeded":
-        # Staff with an explicit scope list are not lead owners unless they also own the pipeline.
-        return (
-            sa.true()
-            if scope.can_any(
-                "leads.view_all",
-            )
-            else _NONE_MATCH
-        )
-    return _NONE_MATCH  # portal / none
+    return _NONE_MATCH  # a role with no lead permission reads no lead
 
 
 def client_predicate(scope: Scope) -> Any:
@@ -174,13 +181,16 @@ _SOFT_DELETE_TABLES: dict[str, Any] = {"lead": Lead, "client": Client}
 
 
 def with_scope(stmt: Select[Any], scope: Scope, kind: str) -> Select[Any]:
-    """The single entry point: every list and every by-id lookup passes through here."""
+    """The single entry point: every list and every by-id lookup passes through here.
+
+    The predicate is applied for every scope, including `all`: a predicate that answers `true` for a
+    manager is still the place the rule lives, and skipping it for one mode was how a role with no lead
+    permission could read every lead row the moment its scope resolved to `all` for clients.
+    """
     table = _SOFT_DELETE_TABLES.get(kind)
     if table is not None:
         stmt = stmt.where(table.deleted_at.is_(None))
-    if scope.mode != "all":
-        stmt = stmt.where(PREDICATES[kind](scope))
-    return stmt
+    return stmt.where(PREDICATES[kind](scope))
 
 
 async def row_visible(session: Any, stmt: Select[Any], scope: Scope, kind: str) -> Any:

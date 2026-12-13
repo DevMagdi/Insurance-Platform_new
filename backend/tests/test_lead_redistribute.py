@@ -20,6 +20,7 @@ from sqlalchemy import select
 from tests.helpers import login
 
 MANAGER = "manager@brokerhub.test"
+CS = "cs@brokerhub.test"
 REP_A = "rep_a@brokerhub.test"
 PASSWORD = "Test-Pass-2026"
 
@@ -167,7 +168,9 @@ async def test_an_inactive_rep_card_is_named_in_the_error(client, ids: dict[str,
     async with login(client, MANAGER) as auth:
         refused = await client.post("/api/v1/leads/assign-bulk", json={"unassigned_only": True, "to": [ghost]}, headers=auth)
         assert refused.status_code == 422
-        assert refused.json()["details"]["user_id"] == ghost
+        # the refusal names the field the form has to fix, like every other reference error in this API
+        assert refused.json()["details"][0]["field"] == "assigned_to"
+        assert refused.json()["details"][0]["type"] == "inactive_target"
 
 
 async def test_a_rep_cannot_redistribute_anything(client, ids: dict[str, dict[str, str]]) -> None:
@@ -251,11 +254,11 @@ async def test_bulk_assignment_writes_one_audit_row_per_lead(client, ids: dict[s
 
 
 async def test_a_customer_service_seat_cannot_receive_a_lead(client, ids: dict[str, dict[str, str]]) -> None:
-    """The redistribute dialog lists office seats; only a rep seat may actually take a lead.
+    """The office's rule: the service desk keeps the inbox and never the pipeline.
 
-    R3 finding: `_require_rep` checked existence and `is_active` only, so a lead could be parked on a
-    customer-service desk. It then left the unassigned pool, the manager was told "1 moved", and no sales
-    board (scope: `assigned_to == me`) and no CS queue showed it again.
+    R3 reached this refusal for a different reason — a lead parked on a desk with no board was visible to
+    nobody. That defect is fixed where it belonged (`lead_predicate` always shows a lead to the seat holding
+    it), so the refusal now stands on the office's own decision instead: «أي حد غير خدمة العملاء».
     """
     await _pool(2)
     cs = ids["users"]["cs"]
@@ -263,8 +266,7 @@ async def test_a_customer_service_seat_cannot_receive_a_lead(client, ids: dict[s
         before = (await client.get("/api/v1/leads?unassigned=true&page_size=50", headers=auth)).json()["total"]
         refused = await client.post("/api/v1/leads/assign-bulk", headers=auth, json={"unassigned_only": True, "to": [cs]})
         assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "validation_failed"
-        assert refused.json()["details"]["required"] == "leads.view_own"
+        assert refused.json()["details"][0]["type"] == "non_assignable_role"
         after = (await client.get("/api/v1/leads?unassigned=true&page_size=50", headers=auth)).json()["total"]
         assert after == before, "a refused target must not move half the pool"
         # a mixed target list is refused before anything moves as well
@@ -283,6 +285,7 @@ async def test_the_roster_says_which_seats_can_hold_leads(client) -> None:
         body = (await client.get("/api/v1/sales-team/members", headers=auth)).json()
     flags = {row["role"]: row["accepts_leads"] for row in body["members"]}
     assert flags["sales_rep"] is True
+    # served from the permission matrix, so it agrees with what the API accepts (see the test above)
     assert flags["customer_service"] is False
     assert all("accepts_leads" in row for row in body["members"])
 
