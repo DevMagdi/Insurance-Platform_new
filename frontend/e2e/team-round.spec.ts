@@ -529,7 +529,7 @@ test.describe("sales office · redistribute", () => {
     await expect(row, `the unassigned lead is not listed for the manager: ${lead.name}`).toBeVisible({ timeout: 20_000 });
 
     await row.getByRole("button", { name: "إعادة إسناد" }).click();
-    const dialog = page.getByRole("dialog", { name: "إعادة توزيع الـLeads" });
+    const dialog = page.getByRole("dialog", { name: "إعادة توزيع الليدز" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("المحدد من القائمة (1)");
     // every checkbox in the dialog is a seat; the one labelled with the chosen rep's name is the target

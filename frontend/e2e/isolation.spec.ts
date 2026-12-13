@@ -161,7 +161,7 @@ test.describe("sales kanban + isolation (screens 3, 6, 9)", () => {
      * (twice: desktop and mobile). Naming the client asks the exact question instead of a looser one.
      */
     await page.goto("/clients");
-    const banner = page.getByText(new RegExp(`«${leadName}» تم تحويله من Lead إلى عميل فعلي`));
+    const banner = page.getByText(new RegExp(`«${leadName}» تم تحويله من ليد إلى عميل فعلي`));
     await expect(banner).toHaveCount(1);
     await expect(banner).toBeVisible();
   });

@@ -91,6 +91,6 @@ test.describe("screen grid (spec §9)", () => {
     await expect(page.getByRole("heading", { name: /الموظفون المؤمَّن عليهم/ })).toBeVisible();
 
     await page.goto(`/leads/${leadId}`);
-    await expect(page.getByText(/تفاصيل الـLead|مسار البيع|جديد/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/تفاصيل الليد|مسار البيع|جديد/).first()).toBeVisible({ timeout: 20_000 });
   });
 });

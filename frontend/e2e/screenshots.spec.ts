@@ -29,8 +29,8 @@ type Shot = {
 const SHOTS: Shot[] = [
   { file: "01-dashboard.png", route: "/dashboard", who: "manager", ready: /لوحة التحكم/, viewport: "desktop" },
   { file: "02-inbox.png", route: "/inbox", who: "manager", ready: /صندوق الطلبات الموحد/, viewport: "desktop", fullPage: false },
-  { file: "03-leads-kanban.png", route: "/leads", who: "manager", ready: /جديد|الـLeads/, viewport: "desktop", fullPage: false },
-  { file: "04-mobile-leads.png", route: "/mobile/leads", who: "manager", ready: /ليدزي|Leads/, viewport: "mobile" },
+  { file: "03-leads-kanban.png", route: "/leads", who: "manager", ready: /جديد|الليدز/, viewport: "desktop", fullPage: false },
+  { file: "04-mobile-leads.png", route: "/mobile/leads", who: "manager", ready: /ليدز/, viewport: "mobile" },
   { file: "05-client-file.png", route: "/clients/{clientId}", who: "manager", ready: /عميل منذ|نظرة عامة/, viewport: "desktop" },
   { file: "06-portal.png", route: "/portal", who: "owner", ready: /بوابة العميل/, viewport: "desktop" },
   { file: "07-sales-team.png", route: "/sales-team", who: "manager", ready: /فريق المبيعات|حِمل/, viewport: "desktop" },
