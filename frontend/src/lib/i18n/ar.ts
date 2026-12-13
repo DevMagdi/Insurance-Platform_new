@@ -432,6 +432,11 @@ export const ar = {
     mfaHint: "يتطلب حسابك التحقق بخطوتين عند الدخول من جهاز جديد",
     twofa: "أدخل رمز التحقق (TOTP)",
     signingIn: "جارٍ تسجيل الدخول…",
+    // the login page renders `heroTitle` as one line and the two `heroSla*` lines under it; the numbered
+    // variants below are kept because other screens still read them
+    heroTitle: "كل طلبات عملائك في مكان واحد",
+    heroSla: "التزام بالوقت، موثّق",
+    heroSlaBody: "لكل طلب مؤقت استجابة وتصعيد، ويُقاس على لوحة الفريق.",
     heroTitle1: "كل طلبات عملائك",
     heroTitle2: "في مكان واحد",
     heroLine1: "واتساب ومكالمات مسجلة وطلبات مرتبطة بالعميل",

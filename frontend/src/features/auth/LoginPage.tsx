@@ -79,7 +79,7 @@ export default function LoginPage() {
             className="field"
             autoComplete="username"
             dir="ltr"
-            placeholder="sara.elsayed@brokerhub.test"
+            placeholder="name@company.com"
             {...form.register("email")}
           />
           {form.formState.errors.email ? (
