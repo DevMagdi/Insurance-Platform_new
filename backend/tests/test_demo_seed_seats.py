@@ -17,6 +17,7 @@ import importlib.util
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -27,7 +28,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 DEMO_PASSWORD = "Demo-Pass-2026"
 
 
-def _seed_module():
+def _seed_module() -> Any:
     """`scripts/` is not a package: load the seed by path so the test drives the file the deploy runs."""
     path = BACKEND / "scripts" / "seed_demo.py"
     spec = importlib.util.spec_from_file_location("seed_demo_under_test", path)
@@ -39,7 +40,7 @@ def _seed_module():
 
 
 @pytest_asyncio.fixture
-async def demo_client(tmp_path, monkeypatch) -> AsyncIterator[AsyncClient]:
+async def demo_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
     from app.core.db import set_engine, set_sessionmaker
     from app.main import create_app
     from app.models.base import Base
@@ -85,7 +86,9 @@ async def test_the_seeded_account_manager_opens_and_works_the_lead_it_holds(demo
     assert detail.json()["assignee_name"], "the lead it can read must name its owner"
 
     # reading it is not the same as working it: a note is what a non-sales seat actually does with a lead
-    note = await demo_client.post(f"/api/v1/leads/{lead_id}/activities", headers=headers, json={"body": "كلّمنا العميل وحجزنا اجتماع تجديد."})
+    note = await demo_client.post(
+        f"/api/v1/leads/{lead_id}/activities", headers=headers, json={"body": "كلّمنا العميل وحجزنا اجتماع تجديد."}
+    )
     assert note.status_code == 201, note.text
 
     # and the lead is not the whole book: the seed's rep leads stay invisible to this seat
