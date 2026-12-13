@@ -136,7 +136,9 @@ export default function LoginPage() {
             {mutation.isPending ? t("auth.signingIn") : t("auth.submit")}
           </button>
 
-          <DemoAccounts onSelect={(email) => void form.setValue("email", email)} />
+          {/* dev-only: the list names the local seed's seats and its password. A built bundle must never
+              print a credential, and the deployed demo signs in with its own seeded accounts. */}
+          {import.meta.env.DEV ? <DemoAccounts onSelect={(email) => void form.setValue("email", email)} /> : null}
         </form>
       </div>
     </div>
@@ -179,7 +181,7 @@ function BrandPanel() {
 
 function DemoAccounts({ onSelect }: { onSelect: (email: string) => void }) {
   const accounts = [
-    { email: "sara.elsayed@brokerhub.test", label: "سara — بياع" },
+    { email: "sara.elsayed@brokerhub.test", label: "سارة السيد — بياع" },
     { email: "manager@brokerhub.test", label: "مدير المبيعات" },
     { email: "cs@brokerhub.test", label: "خدمة العملاء" },
     { email: "owner.mantiq@company.test", label: "صاحب شركة — بوابة العميل" },
