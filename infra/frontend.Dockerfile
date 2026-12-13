@@ -9,6 +9,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
-COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+# The nginx image renders /etc/nginx/templates/*.template through envsubst at startup, so the API origin is
+# a deployment setting instead of a baked-in hostname. The default keeps `docker compose` working untouched.
+COPY infra/nginx.conf.template /etc/nginx/templates/default.conf.template
+ENV API_UPSTREAM=http://backend:8000
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
