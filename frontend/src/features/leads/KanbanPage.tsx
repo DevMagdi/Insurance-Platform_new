@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ChevronDown, ChevronLeft, FileSpreadsheet, GripVertical, PhoneCall, Users, X } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, FileSpreadsheet, PhoneCall, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -263,7 +263,14 @@ export default function KanbanPage() {
         <StateBlock kind="error" action={<Button onClick={() => void board.refetch()}>{t("common.retry")}</Button>} />
       ) : (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${isManager && stage ? "" : "xl:grid-cols-5"}`}>
+          {/* A column never drops below 200px: five equal columns inside a 1280px window left each card
+              ~160px wide, which cut the company name to its first word. Below that the board scrolls sideways
+              (a kanban column that keeps its width is worth more than a card that keeps its shape). */}
+          <div
+            className={`grid grid-cols-1 gap-3 md:grid-cols-2 md:overflow-x-auto md:pb-1 ${
+              isManager && stage ? "" : "xl:grid-cols-[repeat(5,minmax(200px,1fr))]"
+            }`}
+          >
             {columns.map((column) => (
               <Column
                 key={column.key}
@@ -394,19 +401,23 @@ function LeadCard({
       }}
       data-lead-card={lead.id}
       data-lead-status={lead.status}
-      className="rounded-card border border-line bg-card px-3.5 py-3 shadow-card"
+      className={`rounded-card border border-line bg-card px-3.5 py-3 shadow-card ${
+        draggable ? "cursor-grab active:cursor-grabbing" : ""
+      }`}
     >
       <div className="flex items-start gap-2">
         <Avatar name={lead.name} size={26} />
         <button type="button" className="min-w-0 flex-1 text-start" onClick={() => onOpen(lead)}>
           {/* two lines, not one: the company name is the card's title, and `truncate` turned every card
-              into the same "ليد الديمو — عند..." stub */}
-          <h4 className="line-clamp-2 text-[13.5px] font-bold leading-[19px] text-ink">{lead.name}</h4>
+              into the same "ليد الديمو — عند..." stub. The drag handle used to sit in this row and took
+              23px of the title's width; the whole card is the handle, so the row is the name's. */}
+          <h4 className="line-clamp-2 text-[13.5px] font-bold leading-[19px] text-ink" title={lead.name}>
+            {lead.name}
+          </h4>
           <p className="mt-0.5 truncate text-[12px] text-muted">
             {lead.contact_name ?? "—"} · {formatNumber(lead.headcount ?? 0)} {t("leads.insured_count")}
           </p>
         </button>
-        {draggable ? <GripVertical size={15} strokeWidth={1.8} className="mt-0.5 shrink-0 text-line-2" /> : null}
       </div>
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
