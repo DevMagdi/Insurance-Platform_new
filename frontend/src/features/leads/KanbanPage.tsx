@@ -263,12 +263,12 @@ export default function KanbanPage() {
         <StateBlock kind="error" action={<Button onClick={() => void board.refetch()}>{t("common.retry")}</Button>} />
       ) : (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          {/* A column never drops below 200px: five equal columns inside a 1280px window left each card
+          {/* A column never drops below 196px: five equal columns inside a 1280px window left each card
               ~160px wide, which cut the company name to its first word. Below that the board scrolls sideways
               (a kanban column that keeps its width is worth more than a card that keeps its shape). */}
           <div
             className={`grid grid-cols-1 gap-3 md:grid-cols-2 md:overflow-x-auto md:pb-1 ${
-              isManager && stage ? "" : "xl:grid-cols-[repeat(5,minmax(200px,1fr))]"
+              isManager && stage ? "" : "xl:grid-cols-[repeat(5,minmax(196px,1fr))]"
             }`}
           >
             {columns.map((column) => (
