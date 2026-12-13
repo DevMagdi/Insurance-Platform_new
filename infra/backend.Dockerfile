@@ -23,7 +23,11 @@ ENV PYTHONPATH=/srv
 # mounted on a path that does not exist in the image is initialised root-owned, and the API (uid 10001)
 # would fail every attachment write with a permission error that looks nothing like its cause.
 RUN mkdir -p /srv/objects
+# entrypoint: migrate (idempotent) → optional demo seed → serve. Copied from the build context, which is
+# the repository root, so `infra/` is visible here.
+COPY infra/backend-entrypoint.sh /srv/backend-entrypoint.sh
+RUN chmod +x /srv/backend-entrypoint.sh
 RUN useradd -r -u 10001 broker && chown -R broker:broker /srv
 USER broker
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/srv/backend-entrypoint.sh"]
