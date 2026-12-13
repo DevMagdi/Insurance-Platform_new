@@ -1,6 +1,7 @@
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { StaffShell } from "@/app/StaffShell";
 import { TableSkeleton } from "@/components/ui";
@@ -76,17 +77,24 @@ function StaffRoute({ children, permit }: { children: ReactNode; permit?: string
   if (!ready) return <Fallback />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role.startsWith("client_")) return <Navigate to="/portal" replace />;
-  if (permit && !canAny(...permit)) return <NoAccess />;
+  // A refusal keeps the shell: the seat still needs its navigation, and a bare card with no header, no
+  // sidebar and no link back is a dead end (found by signing in as the account-manager seat and opening
+  // /leads). The card explains the refusal; the shell is the way out of it.
+  if (permit && !canAny(...permit)) return <StaffShell><NoAccess /></StaffShell>;
   return <StaffShell>{children}</StaffShell>;
 }
 
 function NoAccess() {
+  const { t } = useTranslation();
   return (
-    <div className="grid min-h-screen place-items-center bg-bg p-8">
+    <div className="grid min-h-[60vh] place-items-center p-8">
       <div className="card max-w-[420px] text-center">
         <div className="text-[34px] font-bold text-[var(--a-ink)]">403</div>
-        <h1 className="mt-1 text-card font-bold">لا تملك صلاحية لهذه الشاشة</h1>
-        <p className="mt-2 text-[13px] text-muted">اطلب من مدير النظام توسيع صلاحيات دورك.</p>
+        <h1 className="mt-1 text-card font-bold">{t("common.forbiddenTitle")}</h1>
+        <p className="mt-2 text-[13px] text-muted">{t("common.forbiddenBody")}</p>
+        <Link to="/dashboard" className="btn-primary mt-4 inline-flex">
+          {t("common.backToDashboard")}
+        </Link>
       </div>
     </div>
   );
@@ -129,7 +137,7 @@ export default function App() {
               <Route
                 path="/leads"
                 element={
-                  <StaffRoute permit={["leads.view_own", "leads.view_all"]}>
+                  <StaffRoute permit={["leads.view_own", "leads.view_all", "leads.view_assigned"]}>
                     <KanbanPage />
                   </StaffRoute>
                 }
@@ -137,7 +145,7 @@ export default function App() {
               <Route
                 path="/leads/:leadId"
                 element={
-                  <StaffRoute permit={["leads.view_own", "leads.view_all"]}>
+                  <StaffRoute permit={["leads.view_own", "leads.view_all", "leads.view_assigned"]}>
                     <LeadDetailPage />
                   </StaffRoute>
                 }
@@ -145,7 +153,7 @@ export default function App() {
               <Route
                 path="/leads/new"
                 element={
-                  <StaffRoute permit={["leads.view_own", "leads.view_all"]}>
+                  <StaffRoute permit={["leads.view_own", "leads.view_all", "leads.view_assigned"]}>
                     <NewLeadPage />
                   </StaffRoute>
                 }

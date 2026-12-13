@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, MessageSquare, PhoneCall, Search, StickyNote, Users, X } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -87,7 +88,7 @@ export default function LeadDetailPage() {
   const addMeeting = useMutation({
     mutationFn: () =>
       api.post(`/leads/${leadId}/meetings`, {
-        scheduled_at: new Date(meeting.when).toISOString(),
+        scheduled_at: (parseWhen(meeting.when) ?? new Date()).toISOString(),
         location: meeting.where || null,
       }),
     onSuccess: () => {
@@ -204,7 +205,7 @@ export default function LeadDetailPage() {
           </Card>
 
           <Card>
-            <SectionTitle>{t("leads.needsTitle")}</SectionTitle>
+            <SectionTitle>{t("leads.needTitle")}</SectionTitle>
             <p className="text-[13.5px] leading-[22px] text-ink">{data.needs_text ?? "—"}</p>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-3">
               <Field label={t("leads.needHeadcount")} value={formatNumber(data.headcount ?? 0)} />
@@ -244,7 +245,7 @@ export default function LeadDetailPage() {
                         <span>·</span>
                         <span>{relativeTime(row.occurred_at)}</span>
                       </div>
-                      {row.body ? <p className="mt-1 text-[13px] leading-[21px] text-ink">{row.body}</p> : null}
+                      {row.body ? <p className="mt-1 text-[13px] leading-[21px] text-ink">{activityText(row, t)}</p> : null}
                     </div>
                   </li>
                 ))}
@@ -282,13 +283,22 @@ export default function LeadDetailPage() {
             <label className="label" htmlFor="meeting-when">
               {t("leads.meetingWhen")}
             </label>
+            {/* A native `datetime-local` paints the browser's own placeholder — `mm/dd/yyyy, --:-- --` on an
+                Arabic screen, which reads as an American form (found on this card). The office writes
+                day/month/year, so the field takes that, states it, and refuses anything else. */}
             <input
               id="meeting-when"
-              type="datetime-local"
               className="field"
+              dir="ltr"
+              inputMode="numeric"
+              placeholder="15/12/2026 14:30"
               value={meeting.when}
               onChange={(event) => setMeeting((current) => ({ ...current, when: event.target.value }))}
             />
+            <p className="mt-1 text-[11.5px] text-muted">{t("leads.meetingWhenHint")}</p>
+            {meeting.when.trim().length > 0 && !parseWhen(meeting.when) ? (
+              <p className="mt-1 text-[11.5px] font-semibold text-[var(--r-ink)]">{t("leads.meetingWhenInvalid")}</p>
+            ) : null}
             <label className="label mt-3" htmlFor="meeting-where">
               {t("leads.meetingLocation")}
             </label>
@@ -298,7 +308,7 @@ export default function LeadDetailPage() {
               value={meeting.where}
               onChange={(event) => setMeeting((current) => ({ ...current, where: event.target.value }))}
             />
-            <Button variant="primary" full busy={addMeeting.isPending} disabled={meeting.when.length === 0} onClick={() => addMeeting.mutate()}>
+            <Button variant="primary" full busy={addMeeting.isPending} disabled={!parseWhen(meeting.when)} onClick={() => addMeeting.mutate()}>
               <span>{t("leads.scheduleMeeting")}</span>
             </Button>
           </Card>
@@ -352,8 +362,49 @@ export default function LeadDetailPage() {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
+/**
+ * `dd/mm/yyyy hh:mm` (or `yyyy-mm-dd hh:mm`) — the format the field states. A picker that shows the
+ * browser's locale placeholder cannot be fixed from the page, so the page owns the format instead.
+ */
+function parseWhen(value: string): Date | null {
+  const text = value.trim();
+  const build = (year: number, month: number, day: number, hour: number, minute: number): Date | null => {
+    const date = new Date(year, month - 1, day, hour, minute);
+    const valid =
+      date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && hour < 24 && minute < 60;
+    return valid ? date : null;
+  };
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?$/.exec(text);
+  if (dmy) return build(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]), Number(dmy[4] ?? 9), Number(dmy[5] ?? 0));
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?$/.exec(text);
+  if (iso) return build(Number(iso[1]), Number(iso[2]), Number(iso[3]), Number(iso[4] ?? 9), Number(iso[5] ?? 0));
+  return null;
+}
+
+/**
+ * One timeline line, in the reader's language. The assignment and status-change rows are written by the
+ * server as machine facts (`meta.from/to`), so the sentence around them belongs to the client: storing an
+ * English sentence in the row put "assigned: unassigned → حسام" inside an Arabic timeline.
+ */
+function activityText(row: LeadActivity, t: TFunction): string {
+  const meta = (row.meta ?? {}) as Record<string, unknown>;
+  const name = (key: string): string | null => (typeof meta[key] === "string" && meta[key] ? (meta[key] as string) : null);
+  if (row.type === "assignment") {
+    const from = name("from_name");
+    const to = name("to_name");
+    if (from && to) return t("activity.assignedLine", { from, to });
+    if (from && !meta.to) return t("activity.unassignedLine", { from });
+    if (!from && to) return t("activity.assignedLine", { from: t("activity.nobody"), to });
+  }
+  if (row.type === "status_change" && typeof meta.from === "string" && typeof meta.to === "string") {
+    const from = t(`leadStatus.${String(meta.from)}`, { defaultValue: String(meta.from) });
+    const to = t(`leadStatus.${String(meta.to)}`, { defaultValue: String(meta.to) });
+    return t("activity.statusLine", { from, to });
+  }
+  return row.body ?? "";
+}
+
+function Field({ label, value }: { label: string; value: string }) {  return (
     <div>
       <dt className="text-[12px] text-muted">{label}</dt>
       <dd className="mt-0.5 font-semibold text-ink">{value}</dd>

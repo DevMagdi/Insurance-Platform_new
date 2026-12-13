@@ -246,7 +246,17 @@ async def _apply_assignment(
         lead_id=lead.id,
         type_=ActivityType.ASSIGNMENT,
         body=body,
-        meta={"from": str(previous) if previous else None, "to": str(to_user_id) if to_user_id else None, "via": via},
+        # `from_name`/`to_name` are what the timeline renders: the sentence around an assignment belongs to
+        # the reader's language, and storing only an English one put "assigned: unassigned → حسام" inside an
+        # Arabic timeline. The ids stay for anything that needs to resolve the people again.
+        meta={
+            "from": str(previous) if previous else None,
+            "to": str(to_user_id) if to_user_id else None,
+            # None (not the word "unassigned") so the reader's language supplies the empty side
+            "from_name": None if previous is None else from_name,
+            "to_name": None if target is None else to_name,
+            "via": via,
+        },
         actor_id=actor.id,
     )
     await audit.write(

@@ -4,8 +4,9 @@
  * because grouping screens in one place must not quietly widen what a role can do.
  */
 import { useQuery } from "@tanstack/react-query";
+import { Activity, Rocket } from "lucide-react";
 import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { Button, Card, PageHeader, Segmented, StateBlock, TableSkeleton } from "@/components/ui";
@@ -49,6 +50,25 @@ export default function SettingsHub() {
   return (
     <>
       <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
+
+      {/* The two ops surfaces that used to sit in the main sidebar. They are settings work, so they are
+          reachable from here — one click from where an owner looks — and out of a broker's daily nav. */}
+      <div className="mb-[18px] flex flex-wrap gap-3">
+        <Link
+          to="/setup"
+          className="flex items-center gap-2 rounded-btn border border-line bg-card px-3.5 py-2 text-[12.5px] font-semibold text-ink transition hover:border-[var(--primary)] hover:text-primary"
+        >
+          <Rocket size={15} strokeWidth={1.8} />
+          {t("nav.setup")}
+        </Link>
+        <Link
+          to="/ops"
+          className="flex items-center gap-2 rounded-btn border border-line bg-card px-3.5 py-2 text-[12.5px] font-semibold text-ink transition hover:border-[var(--primary)] hover:text-primary"
+        >
+          <Activity size={15} strokeWidth={1.8} />
+          {t("nav.ops")}
+        </Link>
+      </div>
 
       <div className="mb-[18px]">
         <Segmented

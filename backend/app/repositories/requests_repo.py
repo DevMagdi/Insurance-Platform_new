@@ -20,6 +20,26 @@ from app.repositories.scope_filters import with_scope
 _OPEN = [RequestStatus.NEW, RequestStatus.IN_PROGRESS, RequestStatus.WAITING_INSURER]
 
 
+def sla_on_time_condition() -> sa.ColumnElement[bool]:
+    """Answered within its own SLA window — the numerator of «الالتزام بالـSLA»."""
+    return sa.and_(
+        ServiceRequest.first_response_at.is_not(None),
+        ServiceRequest.sla_due_at.is_not(None),
+        ServiceRequest.first_response_at <= ServiceRequest.sla_due_at,
+    )
+
+
+def sla_measurable_condition() -> sa.ColumnElement[bool]:
+    """A request whose SLA answer is already knowable: it was answered, or its window has closed.
+
+    The denominator used to be *every* request created in the window, so a request nobody had answered yet
+    counted as a breach the moment it existed — the dashboard read 0٪ while the same insurer read 100٪ on
+    the reports screen, and neither number was the one the office would recognise. Both screens read these
+    two functions now, so the two numbers cannot disagree again.
+    """
+    return sa.or_(ServiceRequest.first_response_at.is_not(None), overdue_condition())
+
+
 def overdue_condition() -> sa.ColumnElement[bool]:
     """The single definition of «متأخر»: the SLA was missed **and** the request is still open.
 
@@ -231,16 +251,15 @@ async def kpis(session: AsyncSession, scope: Scope) -> dict[str, Any]:
     )
     since = today - timedelta(days=30)
     within = with_scope(
-        select(func.count(ServiceRequest.id)).where(
-            ServiceRequest.created_at >= since,
-            ServiceRequest.sla_due_at.is_not(None),
-            ServiceRequest.first_response_at.is_not(None),
-            ServiceRequest.first_response_at <= ServiceRequest.sla_due_at,
-        ),
+        select(func.count(ServiceRequest.id)).where(ServiceRequest.created_at >= since, sla_on_time_condition()),
         scope,
         "request",
     )
-    total30 = with_scope(select(func.count(ServiceRequest.id)).where(ServiceRequest.created_at >= since), scope, "request")
+    total30 = with_scope(
+        select(func.count(ServiceRequest.id)).where(ServiceRequest.created_at >= since, sla_measurable_condition()),
+        scope,
+        "request",
+    )
     on_time, denom = int((await session.execute(within)).scalar_one()), int((await session.execute(total30)).scalar_one())
     avg = await avg_first_response_minutes(session, scope, days=30)
     # the hint line under the KPI: how much faster/slower the last 30 days are vs the prior 30

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.scope import Scope
 from app.models.masters import Insurer
 from app.models.requests import ServiceRequest
+from app.repositories.requests_repo import sla_measurable_condition, sla_on_time_condition
 from app.repositories.scope_filters import with_scope
 
 
@@ -34,7 +35,10 @@ async def insurer_performance(session: AsyncSession, scope: Scope) -> list[dict[
             Insurer.name,
             func.count(ServiceRequest.id),
             func.avg(func.extract("epoch", ServiceRequest.first_response_at) - func.extract("epoch", ServiceRequest.created_at)),
-            func.sum(sa.case((ServiceRequest.is_overdue.is_(True), 1), else_=0)),
+            # the dashboard's own two conditions (ADR: one SLA definition) — this screen used to divide
+            # "not overdue" by "everything", which is how one insurer read 100٪ beside a 0٪ KPI
+            func.sum(sa.case((sla_on_time_condition(), 1), else_=0)),
+            func.sum(sa.case((sla_measurable_condition(), 1), else_=0)),
         )
         .join(ServiceRequest, ServiceRequest.insurer_id == Insurer.id)
         .group_by(Insurer.name)
@@ -42,10 +46,11 @@ async def insurer_performance(session: AsyncSession, scope: Scope) -> list[dict[
     rows = (await session.execute(with_scope(stmt, scope, "request"))).all()
 
     out: list[dict[str, Any]] = []
-    for name, count, avg_first, overdue in rows:
+    for name, count, avg_first, on_time, measurable in rows:
         total = int(count or 0)
-        overdue_count = int(overdue or 0)
-        sla_pct = round(((total - overdue_count) / total) * 100.0, 1) if total else 0.0
+        on_time_count = int(on_time or 0)
+        measured = int(measurable or 0)
+        sla_pct = round((on_time_count / measured) * 100.0, 1) if measured else 0.0
         out.append(
             {
                 "insurer": name,

@@ -2,6 +2,11 @@
 
 const LOCALE = "ar-EG-u-nu-latn"; // Arabic UI with Western digits: what the mockups use
 
+/** The one date locale per language: Arabic labels with Latin digits, or English labels. */
+function dateLocale(lang?: string): string {
+  return lang === "en" ? "en-GB" : LOCALE;
+}
+
 export function formatNumber(value: number | null | undefined, opts: Intl.NumberFormatOptions = {}): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   return new Intl.NumberFormat(LOCALE, opts).format(value);
@@ -22,6 +27,31 @@ function toDate(value: string | number | Date | null | undefined): Date | null {
   if (value === null || value === undefined) return null;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * "الجمعة 13 ديسمبر 2026" — the dashboard's header date. It goes through the same locale as every other
+ * number: `ar-EG` alone renders Arabic-Indic digits (١٣), which sat next to Latin counts in the KPI row
+ * (found on the live dashboard). One convention, one place.
+ */
+export function formatLongDate(value: string | Date | null | undefined, lang?: string): string {
+  const date = toDate(value);
+  if (!date) return "—";
+  return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+
+/** "13/12" — a compact day/month axis label. Day first, in both languages: the office writes it that way. */
+export function formatDayMonth(value: string | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return "—";
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** "الجمعة 13" / "Fri 13" — the dashboard's 7-day chart labels. */
+export function formatWeekday(value: string | Date | null | undefined, lang?: string): string {
+  const date = toDate(value);
+  if (!date) return "—";
+  return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short", day: "numeric" }).format(date);
 }
 
 export function formatDate(value: string | Date | null | undefined): string {

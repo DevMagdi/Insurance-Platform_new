@@ -137,21 +137,33 @@ export default function SalesTeamPage() {
                     {formatNumber(rep.open_leads)} {t("leads.allLeads")} · {formatPercent(rep.conversion_rate ?? null)} {t("leads.conversion")}
                   </p>
                 </div>
-                {high ? <Badge tone="a">{t("leads.loadHigh")}</Badge> : <Badge tone="g">{t("leads.loadBalanced")}</Badge>}
+                {/* A badge on every card said "متوازن" even to a seat holding nothing, and a full-width
+                    bar drew the same picture for 0 leads and 40. Both now appear only when they mean
+                    something: the badge marks the one state worth acting on, the bar shows a real mix. */}
+                {high ? <Badge tone="a">{t("leads.loadHigh")}</Badge> : null}
               </div>
 
-              <div className="mt-4 flex h-[10px] w-full overflow-hidden rounded-pill bg-white">
-                {STAGE_ORDER.map((stage) => {
-                  const pct = rep.stages_pct?.[stage] ?? 0;
-                  return (
-                    <span
-                      key={stage}
-                      title={`${t(`leadStatus.${stage}`)} · ${rep.stages?.[stage] ?? 0}`}
-                      style={{ width: `${pct}%`, background: STAGE_COLOR[stage] }}
-                    />
-                  );
-                })}
-              </div>
+              {rep.open_leads > 0 ? (
+                <div
+                  className="mt-4 flex h-[10px] w-full overflow-hidden rounded-pill bg-[#EDEFF6]"
+                  role="img"
+                  aria-label={STAGE_ORDER.map((stage) => `${t(`leadStatus.${stage}`)} ${rep.stages?.[stage] ?? 0}`).join(" · ")}
+                >
+                  {STAGE_ORDER.map((stage) => {
+                    const pct = rep.stages_pct?.[stage] ?? 0;
+                    if (pct <= 0) return null;
+                    return (
+                      <span
+                        key={stage}
+                        title={`${t(`leadStatus.${stage}`)} · ${rep.stages?.[stage] ?? 0}`}
+                        style={{ width: `${pct}%`, background: STAGE_COLOR[stage] }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-4 text-[12px] text-muted">{t("leads.loadNone")}</p>
+              )}
 
               <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
                 <Stat label={t("leads.colMeeting")} value={rep.meetings} icon={<CalendarCheck size={13} strokeWidth={1.8} />} />

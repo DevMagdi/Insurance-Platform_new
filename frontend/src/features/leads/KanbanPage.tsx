@@ -399,7 +399,9 @@ function LeadCard({
       <div className="flex items-start gap-2">
         <Avatar name={lead.name} size={26} />
         <button type="button" className="min-w-0 flex-1 text-start" onClick={() => onOpen(lead)}>
-          <h4 className="truncate text-[13.5px] font-bold text-ink">{lead.name}</h4>
+          {/* two lines, not one: the company name is the card's title, and `truncate` turned every card
+              into the same "ليد الديمو — عند..." stub */}
+          <h4 className="line-clamp-2 text-[13.5px] font-bold leading-[19px] text-ink">{lead.name}</h4>
           <p className="mt-0.5 truncate text-[12px] text-muted">
             {lead.contact_name ?? "—"} · {formatNumber(lead.headcount ?? 0)} {t("leads.insured_count")}
           </p>

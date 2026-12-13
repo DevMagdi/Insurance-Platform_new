@@ -66,7 +66,14 @@ async def test_the_timeline_records_who_handed_the_lead_to_whom(client, ids: dic
         activities = (await client.get(f"/api/v1/leads/{lead_id}/activities", headers=auth)).json()
     assignment = next(row for row in activities if row["type"] == ActivityType.ASSIGNMENT.value)
     assert assignment["body"] == "reassigned: Rep A → Account Manager"
-    assert assignment["meta"] == {"from": ids["users"]["rep_a"], "to": ids["users"]["am"], "via": "single"}
+    # `from_name`/`to_name` ride along so the timeline can be written in the reader's language
+    assert assignment["meta"] == {
+        "from": ids["users"]["rep_a"],
+        "to": ids["users"]["am"],
+        "from_name": "Rep A",
+        "to_name": "Account Manager",
+        "via": "single",
+    }
 
 
 async def test_the_seat_that_received_the_lead_can_see_and_work_it(client, ids: dict[str, dict[str, str]]) -> None:

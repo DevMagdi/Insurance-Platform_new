@@ -10,7 +10,7 @@ import { ArrowDownRight, ArrowUpRight, Clock3, Inbox, TriangleAlert, Gauge } fro
 
 import { Badge, Button, Card, PageHeader, SectionTitle, StateBlock, DataTable } from "@/components/ui";
 import { ApiError_, api } from "@/lib/api/client";
-import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
+import { formatLongDate, formatNumber, formatPercent, formatWeekday, relativeTime } from "@/lib/format";
 
 interface Summary {
   requests_today: number;
@@ -104,12 +104,7 @@ export default function DashboardPage() {
   );
   const peak = Math.max(1, ...(channels.data ?? []).flatMap((row) => CHANNELS.map((c) => row[c])));
 
-  const longDate = new Intl.DateTimeFormat(i18n.language === "ar" ? "ar-EG" : "en-EG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
+  const longDate = formatLongDate(new Date(), i18n.language);
 
   return (
     <>
@@ -417,7 +412,7 @@ function Kpi({
 
 function ChannelBars({ rows, peak }: { rows: ChannelRow[]; peak: number }) {
   const { i18n, t } = useTranslation();
-  const weekday = new Intl.DateTimeFormat(i18n.language === "ar" ? "ar-EG" : "en-GB", { weekday: "short" });
+  const weekday = (value: string) => formatWeekday(value, i18n.language);
   return (
     <div className="flex h-[236px] items-end gap-3">
       {rows.map((row) => {
@@ -438,7 +433,7 @@ function ChannelBars({ rows, peak }: { rows: ChannelRow[]; peak: number }) {
                 />
               ))}
             </div>
-            <div className="text-[11px] text-muted">{weekday.format(new Date(`${row.date}T00:00:00Z`))}</div>
+            <div className="text-[11px] text-muted">{weekday(`${row.date}T00:00:00Z`)}</div>
           </div>
         );
       })}

@@ -14,7 +14,7 @@ import { Badge, Button, Card, DataTable, PageHeader, SectionTitle, StateBlock } 
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api/client";
 import { downloadFile, saveFile } from "@/lib/api/download";
-import { formatNumber, formatPercent } from "@/lib/format";
+import { formatDayMonth, formatNumber, formatPercent } from "@/lib/format";
 import type { DashboardChannel, DashboardSummary, InsurerPerformance } from "@/lib/api/views";
 
 const COMPLIANCE_COLORS = { good: "#10B981", mid: "#F59E0B", bad: "#F04438" } as const;
@@ -80,7 +80,8 @@ function ReportsContent() {
   const chart = useMemo(
     () =>
       (channels.data ?? []).map((row) => ({
-        day: String(row.date).slice(5),
+        // day/month, not the API's month-day: the axis read 12-12, 12-10 (US order) on an Arabic screen
+        day: formatDayMonth(row.date),
         total: row.whatsapp + row.call + row.email + row.manual,
       })),
     [channels.data],
@@ -142,7 +143,17 @@ function ReportsContent() {
                 <BarChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
                   <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} width={44} />
+                  {/* whole numbers from zero: a fractional auto domain on a 0–1 chart drew ticks that did
+                      not read as an ascending scale */}
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "var(--muted)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                    allowDecimals={false}
+                    domain={[0, (dataMax: number) => Math.max(1, Math.ceil(dataMax))]}
+                    tickCount={4}
+                  />
                   <Tooltip
                     cursor={{ fill: "var(--primary-soft)" }}
                     contentStyle={{

@@ -1,5 +1,4 @@
 import {
-  Activity,
   BarChart3,
   ClipboardList,
   FolderOpen,
@@ -8,7 +7,6 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
-  Rocket,
   Settings,
   Users,
 } from "lucide-react";
@@ -42,9 +40,10 @@ const NAV: NavItem[] = [
   // ERP hub (ADR-031): one money item. Deep finance routes stay reachable from /erp cards/bookmarks; a role without finance.view never sees this, and the
   // API answers 403 for the same paths — the hidden item and the refusal are the same rule (ADR-030 §5).
   { to: "/erp", labelKey: "nav.erp", icon: <Landmark size={20} strokeWidth={1.8} />, perms: ["finance.view", "reports.executive"] },
+  // First-run setup and ops health are build/ops surfaces, not part of a broker's daily navigation: they
+  // live inside the settings hub, which is where an owner goes to look at them (found by opening the demo
+  // sidebar: "إعداد أول مرة" and "صحة التشغيل" sat next to Leads and Clients).
   { to: "/settings", labelKey: "nav.settings", icon: <Settings size={20} strokeWidth={1.8} />, perms: ["settings.manage"] },
-  { to: "/setup", labelKey: "nav.setup", icon: <Rocket size={20} strokeWidth={1.8} />, perms: ["settings.manage"] },
-  { to: "/ops", labelKey: "nav.ops", icon: <Activity size={20} strokeWidth={1.8} />, perms: ["settings.manage"] },
 ];
 
 export function StaffShell({ children }: { children: ReactNode }) {
